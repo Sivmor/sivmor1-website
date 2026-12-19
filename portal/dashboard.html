@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>SIVMOR GADGETS | Dashboard</title>
+
+    <link rel="preconnect"
+          href="https://fonts.googleapis.com">
+
+    <link rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="auth.css">
+
+    <script defer src="auth.js"></script>
+
+    <style>
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f3f6fb;
+            color: #20304b;
+            font-family: "Poppins", Arial, sans-serif;
+            min-height: 100vh;
+        }
+
+        header {
+            background: white;
+            border-bottom: 1px solid #e1e8f2;
+            padding: 15px 0;
+        }
+
+        .header-inner {
+            width: min(1250px, 94%);
+            margin: auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-size: 27px;
+            font-weight: 700;
+            color: #173879;
+        }
+
+        .container {
+            width: min(1250px, 94%);
+            margin: 22px auto;
+        }
+
+        .welcome {
+            background: linear-gradient(
+                120deg,
+                #102750,
+                #2555a0
+            );
+
+            color: white;
+            border-radius: 12px;
+            padding: 22px 26px;
+            box-shadow: 0 5px 15px #17387915;
+            animation: fadeIn .6s ease;
+        }
+
+        .welcome h1 {
+            font-size: 23px;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        .welcome p {
+            font-size: 13px;
+            color: #e1eafb;
+        }
+
+        .dashboard-area {
+            margin-top: 22px;
+        }
+
+        @keyframes fadeIn {
+
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        @media (max-width: 600px) {
+
+            .logo {
+                font-size: 23px;
+            }
+
+            .welcome {
+                padding: 18px;
+            }
+
+            .welcome h1 {
+                font-size: 18px;
+            }
+
+            .welcome p {
+                font-size: 12px;
+            }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            .welcome {
+                animation: none;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body data-portal-page="dashboard">
+
+    <header>
+
+        <div class="header-inner">
+
+            <div class="logo">
+                SiVMOR
+            </div>
+
+        </div>
+
+    </header>
+
+    <main
+        id="svPortalContent"
+        class="container"
+        hidden>
+
+        <div class="welcome">
+
+            <h1>Welcome to SIVMOR GADGETS</h1>
+
+            <p>
+                User ID:
+                <strong id="svPortalUser"></strong>
+            </p>
+
+        </div>
+
+        <!-- Future Dashboard Cards -->
+
+        <div
+            class="dashboard-area"
+            id="dashboardArea">
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>
