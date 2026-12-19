@@ -3,20 +3,30 @@
 
     "use strict";
 
-    // =====================================
-    // APPS SCRIPT WEB APP URL
-    // =====================================
+    // INSERT YOUR APPS SCRIPT WEB APP URL
 
     const API_URL =
         "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
 
-    const TOKEN_KEY = "sivmor_session_token";
+    const DASHBOARD =
+        "/portal/dashboard.html";
+
+    const TOKEN_KEY =
+        "sivmor_session_token";
+
+    const isPortal =
+        document.body.dataset.portalPage ===
+        "dashboard";
 
     let sessionToken = "";
 
     let loggedIn = false;
 
     let busy = false;
+
+    let checking = false;
+
+    let expiryTimer = null;
 
     try {
 
@@ -26,113 +36,138 @@
     } catch (_) {}
 
 
-    // =====================================
-    // ADD LOGIN BUTTON TO EXISTING HEADER
-    // =====================================
+    // ==================================
+    // HEADER LOGIN BUTTON
+    // ==================================
 
     const header =
         document.querySelector(".header-inner");
 
     if (!header) {
 
-        console.warn("SIVMOR header not found");
+        if (isPortal) {
+
+            location.replace("/");
+
+        }
 
         return;
 
     }
 
-    const rightSection =
+    const right =
         document.createElement("div");
 
-    rightSection.className = "sv-auth-right";
+    right.className = "sv-auth-right";
 
-    const storeCount =
+    const count =
         header.querySelector(".header-store-count");
 
-    if (storeCount) {
+    if (count) {
 
-        storeCount.replaceWith(rightSection);
+        count.replaceWith(right);
 
-        rightSection.appendChild(storeCount);
+        right.append(count);
 
     } else {
 
-        header.appendChild(rightSection);
+        header.append(right);
 
     }
 
     const loginButton =
         document.createElement("button");
 
-    loginButton.className = "sv-login-trigger";
+    loginButton.className =
+        "sv-login-trigger";
 
     loginButton.type = "button";
 
     loginButton.innerHTML = `
+
         <svg viewBox="0 0 24 24"
              fill="none"
              stroke="currentColor"
              stroke-width="1.8"
              aria-hidden="true">
+
             <circle cx="12" cy="8" r="4"/>
+
             <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
+
         </svg>
-        <span id="svLoginButtonText">Login</span>
+
+        <span id="svLoginButtonText">
+            Login
+        </span>
+
     `;
 
-    rightSection.appendChild(loginButton);
+    right.append(loginButton);
 
 
-    // =====================================
-    // CREATE ANIMATED LOGIN DIALOG
-    // =====================================
+    // ==================================
+    // LOGIN POPUP
+    // ==================================
 
     document.body.insertAdjacentHTML(
+
         "beforeend",
+
         `
+
         <dialog
             id="svAuthDialog"
             class="sv-auth-dialog"
-            aria-labelledby="svAuthTitle">
+            aria-label="SIVMOR Account">
 
             <div class="sv-auth-panel">
 
                 <div class="sv-auth-top">
 
                     <div class="sv-auth-logo">
+
                         SiVMOR
+
                     </div>
 
                     <button
-                        type="button"
                         id="svAuthClose"
                         class="sv-auth-close"
-                        aria-label="Close login">
+                        type="button"
+                        aria-label="Close">
+
                         ×
+
                     </button>
 
                 </div>
 
                 <form id="svLoginForm">
 
-                    <h2 class="sv-auth-heading"
-                        id="svAuthTitle">
+                    <h2 class="sv-auth-heading">
+
                         Welcome to SIVMOR
+
                     </h2>
 
                     <p class="sv-auth-subtitle">
+
                         Sign in to your account
+
                     </p>
 
                     <label
                         for="svUserId"
                         class="sv-auth-label">
+
                         User ID
+
                     </label>
 
                     <input
-                        class="sv-auth-input"
                         id="svUserId"
+                        class="sv-auth-input"
                         type="text"
                         inputmode="numeric"
                         autocomplete="username"
@@ -144,7 +179,9 @@
                     <label
                         for="svPassword"
                         class="sv-auth-label">
+
                         Password
+
                     </label>
 
                     <div class="sv-password-wrap">
@@ -161,9 +198,10 @@
                         <button
                             id="svPasswordToggle"
                             class="sv-password-toggle"
-                            type="button"
-                            aria-pressed="false">
+                            type="button">
+
                             Show
+
                         </button>
 
                     </div>
@@ -185,12 +223,23 @@
                     hidden>
 
                     <div class="sv-auth-check">
+
                         ✓
+
                     </div>
 
-                    <h3>Login Successful</h3>
+                    <h3>My Account</h3>
 
                     <p id="svLoggedUser"></p>
+
+                    <button
+                        id="svOpenPortal"
+                        class="sv-auth-submit"
+                        type="button">
+
+                        Open My Portal
+
+                    </button>
 
                     <button
                         id="svLogoutButton"
@@ -209,12 +258,15 @@
                     role="status"
                     aria-live="polite"
                     hidden>
+
                 </div>
 
             </div>
 
         </dialog>
+
         `
+
     );
 
 
@@ -226,75 +278,90 @@
 
     const passwordInput = $("svPassword");
 
-    const submitButton = $("svLoginSubmit");
 
-
-    // =====================================
+    // ==================================
     // API REQUEST
-    // =====================================
+    // ==================================
 
-    async function apiRequest(payload) {
+    async function apiRequest(data) {
 
-        let url;
+        const url = new URL(API_URL);
+
+        if (
+
+            url.protocol !== "https:" ||
+
+            url.hostname !== "script.google.com" ||
+
+            !url.pathname.endsWith("/exec")
+
+        ) {
+
+            throw new Error("Invalid API URL");
+
+        }
+
+        const controller = new AbortController();
+
+        const timeout = setTimeout(
+
+            () => controller.abort(),
+
+            25000
+
+        );
 
         try {
 
-            url = new URL(API_URL);
+            const response = await fetch(
 
-        } catch (_) {
+                url.toString(),
 
-            throw new Error(
-                "Backend URL not configured"
+                {
+
+                    method: "POST",
+
+                    headers: {
+
+                        "Content-Type":
+                            "text/plain;charset=UTF-8"
+
+                    },
+
+                    body: JSON.stringify(data),
+
+                    credentials: "omit",
+
+                    redirect: "follow",
+
+                    signal: controller.signal
+
+                }
+
             );
 
-        }
+            if (!response.ok) {
 
-        if (
-            url.protocol !== "https:" ||
-            url.hostname !== "script.google.com" ||
-            !url.pathname.endsWith("/exec")
-        ) {
+                throw new Error(
+                    "Backend connection failed"
+                );
 
-            throw new Error(
-                "Invalid backend Web App URL"
-            );
-
-        }
-
-        const response = await fetch(
-            url.toString(),
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type":
-                        "text/plain;charset=UTF-8"
-                },
-
-                body: JSON.stringify(payload),
-
-                credentials: "omit",
-
-                redirect: "follow"
             }
-        );
 
-        if (!response.ok) {
+            return await response.json();
 
-            throw new Error(
-                "Backend connection failed"
-            );
+        } finally {
+
+            clearTimeout(timeout);
 
         }
-
-        return await response.json();
 
     }
 
 
-    // =====================================
-    // SESSION STORAGE
-    // =====================================
+    // ==================================
+    // TOKEN MANAGEMENT
+    // ==================================
 
     function saveToken(token) {
 
@@ -303,7 +370,11 @@
         try {
 
             sessionStorage.setItem(
-                TOKEN_KEY, token
+
+                TOKEN_KEY,
+
+                token
+
             );
 
         } catch (_) {}
@@ -311,7 +382,11 @@
     }
 
 
-    function clearToken() {
+    function clearSession() {
+
+        clearTimeout(expiryTimer);
+
+        expiryTimer = null;
 
         sessionToken = "";
 
@@ -326,21 +401,23 @@
     }
 
 
-    // =====================================
-    // DISPLAY MESSAGE
-    // =====================================
+    // ==================================
+    // STATUS MESSAGE
+    // ==================================
 
-    function showMessage(text, type = "") {
+    function message(text, type = "") {
 
-        const message = $("svAuthMessage");
+        const element = $("svAuthMessage");
 
-        message.textContent = text;
+        element.textContent = text;
 
-        message.className =
+        element.className =
+
             "sv-auth-message" +
+
             (type ? " " + type : "");
 
-        message.hidden = !text;
+        element.hidden = !text;
 
     }
 
@@ -350,21 +427,40 @@
         loggedIn = success;
 
         $("svLoginButtonText").textContent =
-            success ? "My Account" : "Login";
+
+            success
+                ? "My Account"
+                : "Login";
 
         form.hidden = success;
 
         $("svAuthAccount").hidden = !success;
 
         $("svLoggedUser").textContent =
+
             success
                 ? "User ID: " + maskedId
                 : "";
 
-        dialog.setAttribute(
-            "aria-label",
-            success ? "Your account" : "Login"
-        );
+        $("svOpenPortal").hidden = isPortal;
+
+        const portalContent =
+            $("svPortalContent");
+
+        if (portalContent) {
+
+            portalContent.hidden = !success;
+
+        }
+
+        const portalUser =
+            $("svPortalUser");
+
+        if (portalUser) {
+
+            portalUser.textContent = maskedId;
+
+        }
 
     }
 
@@ -373,27 +469,103 @@
 
         busy = state;
 
-        submitButton.disabled = state;
+        $("svLoginSubmit").disabled = state;
 
         $("svLogoutButton").disabled = state;
 
         $("svAuthClose").disabled = state;
 
-        submitButton.textContent =
-            state ? "Please wait..." : "Login";
+        $("svLoginSubmit").textContent =
+
+            state
+                ? "Please wait..."
+                : "Login";
 
     }
 
 
-    // =====================================
-    // OPEN / CLOSE DIALOG
-    // =====================================
+    // ==================================
+    // HIDDEN AUTOMATIC LOGOUT
+    // ==================================
+
+    function expireSession() {
+
+        clearSession();
+
+        updateView(false);
+
+        if (isPortal) {
+
+            location.replace(
+                "/?session=expired"
+            );
+
+        } else {
+
+            message(
+
+                "Session expired. Please log in again.",
+
+                "error"
+
+            );
+
+            if (!dialog.open) {
+
+                dialog.showModal();
+
+            }
+
+        }
+
+    }
+
+
+    function startExpiryTimer(remainingMs) {
+
+        clearTimeout(expiryTimer);
+
+        const time = Number(remainingMs);
+
+        if (
+
+            !Number.isFinite(time) ||
+
+            time <= 0
+
+        ) {
+
+            expireSession();
+
+            return;
+
+        }
+
+        // No visible countdown.
+        // Refresh does not renew session.
+
+        expiryTimer = setTimeout(
+
+            expireSession,
+
+            Math.min(time, 600000)
+
+        );
+
+    }
+
+
+    // ==================================
+    // POPUP EVENTS
+    // ==================================
 
     loginButton.addEventListener(
+
         "click",
+
         () => {
 
-            showMessage("");
+            message("");
 
             if (!dialog.open) {
 
@@ -408,113 +580,111 @@
             }
 
         }
+
     );
 
 
     $("svAuthClose").addEventListener(
+
         "click",
-        () => {
 
-            dialog.close();
+        () => dialog.close()
 
-        }
     );
 
 
-    dialog.addEventListener("cancel", event => {
+    dialog.addEventListener(
 
-        if (busy) event.preventDefault();
+        "cancel",
 
-    });
+        event => {
 
+            if (busy) {
 
-    dialog.addEventListener("click", event => {
+                event.preventDefault();
 
-        if (
-            event.target === dialog &&
-            !busy
-        ) {
-
-            dialog.close();
+            }
 
         }
 
-    });
+    );
 
 
-    dialog.addEventListener("close", () => {
+    dialog.addEventListener(
 
-        passwordInput.value = "";
+        "close",
 
-        passwordInput.type = "password";
+        () => {
 
-        $("svPasswordToggle").textContent = "Show";
+            passwordInput.value = "";
 
-        $("svPasswordToggle").setAttribute(
-            "aria-pressed", "false"
-        );
+            passwordInput.type = "password";
 
-    });
+            $("svPasswordToggle").textContent =
+                "Show";
 
+        }
 
-    // =====================================
-    // SHOW / HIDE PASSWORD
-    // =====================================
+    );
+
 
     $("svPasswordToggle").addEventListener(
+
         "click",
+
         () => {
 
             const show =
+
                 passwordInput.type === "password";
 
             passwordInput.type =
+
                 show ? "text" : "password";
 
             $("svPasswordToggle").textContent =
+
                 show ? "Hide" : "Show";
 
-            $("svPasswordToggle").setAttribute(
-                "aria-pressed",
-                String(show)
-            );
-
         }
+
     );
 
 
-    // =====================================
-    // LOGIN REQUEST
-    // =====================================
+    $("svOpenPortal").addEventListener(
+
+        "click",
+
+        () => {
+
+            if (loggedIn) {
+
+                location.assign(DASHBOARD);
+
+            }
+
+        }
+
+    );
+
+
+    // ==================================
+    // LOGIN USER
+    // ==================================
 
     form.addEventListener(
+
         "submit",
+
         async event => {
 
             event.preventDefault();
 
             if (busy) return;
 
-            const userId =
-                $("svUserId").value.trim();
-
-            const password =
-                passwordInput.value;
-
-            if (!userId || !password) {
-
-                showMessage(
-                    "Please enter your ID and password.",
-                    "error"
-                );
-
-                return;
-
-            }
-
             setBusy(true);
 
-            showMessage("Verifying credentials...");
+            message("Verifying credentials...");
 
             try {
 
@@ -522,48 +692,70 @@
 
                     action: "login",
 
-                    userId: userId,
+                    userId:
 
-                    password: password
+                        $("svUserId").value.trim(),
+
+                    password:
+
+                        passwordInput.value
 
                 });
 
-                if (
-                    result.success === true &&
-                    typeof result.token === "string"
-                ) {
+                if (result.success !== true) {
 
-                    saveToken(result.token);
+                    message(
 
-                    updateView(
-                        true,
-                        result.maskedId || ""
-                    );
-
-                    showMessage(
-                        "Welcome! You are logged in.",
-                        "success"
-                    );
-
-                } else {
-
-                    showMessage(
                         result.message ||
                         "Wrong credentials",
+
                         "error"
+
                     );
+
+                    return;
 
                 }
 
+                if (
+
+                    result.redirect !== DASHBOARD ||
+
+                    typeof result.token !== "string"
+
+                ) {
+
+                    message(
+
+                        "Backend update required.",
+
+                        "error"
+
+                    );
+
+                    return;
+
+                }
+
+                saveToken(result.token);
+
+                // All valid users open
+                // the common SIVMOR dashboard.
+
+                location.assign(DASHBOARD);
+
             } catch (error) {
 
-                showMessage(
-                    "Unable to connect to server. Please try again.",
+                message(
+
+                    "Server connection failed. Please try again.",
+
                     "error"
+
                 );
 
                 console.warn(
-                    "SIVMOR login:",
+                    "Login API:",
                     error.message
                 );
 
@@ -576,20 +768,37 @@
             }
 
         }
+
     );
 
 
-    // =====================================
-    // VERIFY EXISTING SESSION
-    // =====================================
+    // ==================================
+    // SESSION VALIDATION
+    // ==================================
 
     async function checkSession() {
 
-        if (!sessionToken || busy) return;
+        if (busy || checking) return;
 
-        const currentToken = sessionToken;
+        if (!sessionToken) {
+
+            updateView(false);
+
+            if (isPortal) {
+
+                location.replace("/");
+
+            }
+
+            return;
+
+        }
+
+        checking = true;
 
         loginButton.disabled = true;
+
+        const token = sessionToken;
 
         try {
 
@@ -597,47 +806,71 @@
 
                 action: "session",
 
-                token: currentToken
+                token: token
 
             });
 
-            if (sessionToken !== currentToken) {
+            if (token !== sessionToken) {
 
                 return;
 
             }
 
-            if (result.success === true) {
+            if (
 
-                updateView(
-                    true,
-                    result.maskedId || ""
-                );
+                result.success !== true ||
 
-            } else {
+                result.redirect !== DASHBOARD ||
 
-                clearToken();
+                result.remainingMs <= 0
 
-                updateView(false);
+            ) {
 
-                showMessage(
-                    "Session expired. Please log in again.",
-                    "error"
-                );
+                expireSession();
+
+                return;
 
             }
 
+            if (
+
+                isPortal &&
+
+                location.pathname !== DASHBOARD
+
+            ) {
+
+                location.replace(DASHBOARD);
+
+                return;
+
+            }
+
+            updateView(
+
+                true,
+
+                result.maskedId || ""
+
+            );
+
+            startExpiryTimer(
+
+                result.remainingMs
+
+            );
+
         } catch (_) {
 
-            if (sessionToken === currentToken) {
+            if (sessionToken === token) {
 
-                clearToken();
-
-                updateView(false);
+                expireSession();
 
             }
 
         } finally {
+
+            checking = false;
 
             loginButton.disabled = false;
 
@@ -646,25 +879,25 @@
     }
 
 
-    // =====================================
-    // LOGOUT
-    // =====================================
+    // ==================================
+    // MANUAL LOGOUT
+    // ==================================
 
-    $("svLogoutButton").addEventListener(
-        "click",
-        async () => {
+    async function logout() {
 
-            if (busy) return;
+        if (busy) return;
 
-            setBusy(true);
+        setBusy(true);
 
-            let confirmed = false;
+        let confirmed = false;
 
-            try {
+        try {
 
-                if (sessionToken) {
+            if (sessionToken) {
 
-                    const result = await apiRequest({
+                const result =
+
+                    await apiRequest({
 
                         action: "logout",
 
@@ -672,30 +905,36 @@
 
                     });
 
-                    confirmed =
-                        result.success === true;
+                confirmed =
+                    result.success === true;
 
-                }
+            }
 
-            } catch (_) {
+        } catch (_) {}
 
-                // Local sign-out still occurs.
+        finally {
 
-            } finally {
+            clearSession();
 
-                clearToken();
+            updateView(false);
 
-                updateView(false);
+            form.reset();
 
-                form.reset();
+            setBusy(false);
 
-                setBusy(false);
+            if (isPortal) {
 
-                showMessage(
+                location.replace("/");
+
+            } else {
+
+                message(
 
                     confirmed
-                        ? "Logged out successfully."
-                        : "Signed out on this device. Server confirmation unavailable.",
+
+                        ? "Logged out successfully"
+
+                        : "Signed out locally. Server confirmation unavailable.",
 
                     confirmed ? "success" : ""
 
@@ -704,17 +943,106 @@
             }
 
         }
+
+    }
+
+
+    $("svLogoutButton").addEventListener(
+
+        "click",
+
+        logout
+
     );
 
 
-    // Revalidate session after refresh
-    // and when returning to the browser.
+    // ==================================
+    // INITIALIZE
+    // ==================================
 
     checkSession();
 
     window.addEventListener(
+
         "focus",
+
         checkSession
+
     );
+
+    window.addEventListener(
+
+        "pageshow",
+
+        checkSession
+
+    );
+
+    document.addEventListener(
+
+        "visibilitychange",
+
+        () => {
+
+            if (!document.hidden) {
+
+                checkSession();
+
+            }
+
+        }
+
+    );
+
+    window.addEventListener(
+
+        "pagehide",
+
+        () => {
+
+            if ($("svPortalContent")) {
+
+                $("svPortalContent").hidden =
+                    true;
+
+            }
+
+        }
+
+    );
+
+    if (
+
+        new URLSearchParams(
+            location.search
+        ).get("session") === "expired"
+
+    ) {
+
+        history.replaceState(
+
+            null,
+
+            "",
+
+            location.pathname
+
+        );
+
+        message(
+
+            "Session expired. Please log in again.",
+
+            "error"
+
+        );
+
+        if (!dialog.open) {
+
+            dialog.showModal();
+
+        }
+
+    }
 
 })();
