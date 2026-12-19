@@ -1,0 +1,301 @@
+
+/* SIVMOR LOGIN SYSTEM */
+
+.sv-auth-right {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.sv-login-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 17px;
+    border: 1px solid #173879;
+    border-radius: 7px;
+    background: #173879;
+    color: white;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .25s ease;
+}
+
+.sv-login-trigger:hover {
+    transform: translateY(-2px);
+    background: #102956;
+    box-shadow: 0 5px 15px #17387930;
+}
+
+.sv-login-trigger svg {
+    width: 17px;
+    height: 17px;
+}
+
+.sv-login-trigger:disabled {
+    opacity: .65;
+    cursor: wait;
+}
+
+.sv-auth-dialog {
+    position: fixed;
+    inset: 90px 25px auto auto;
+    margin: 0;
+    padding: 0;
+    width: min(355px, calc(100vw - 30px));
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    border: 1px solid #e1e8f2;
+    border-radius: 16px;
+    background: white;
+    color: #17243a;
+    box-shadow: 0 20px 60px #09214a30;
+}
+
+.sv-auth-dialog[open] {
+    animation: svLoginEnter .35s
+        cubic-bezier(.2,.8,.3,1) both;
+}
+
+.sv-auth-dialog::backdrop {
+    background: rgba(8, 21, 44, .23);
+    backdrop-filter: blur(3px);
+}
+
+@keyframes svLoginEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-16px) scale(.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.sv-auth-panel {
+    padding: 25px;
+}
+
+.sv-auth-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.sv-auth-logo {
+    font-size: 23px;
+    font-weight: 800;
+    color: #173879;
+    letter-spacing: 1px;
+}
+
+.sv-auth-close {
+    background: #f1f5fa;
+    border: 0;
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    color: #52637a;
+    font-size: 17px;
+}
+
+.sv-auth-heading {
+    margin: 17px 0 3px;
+    color: #173879;
+    font-weight: 600;
+    font-size: 20px;
+}
+
+.sv-auth-subtitle {
+    margin-bottom: 20px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.sv-auth-label {
+    display: block;
+    margin: 13px 0 6px;
+    color: #34445c;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.sv-auth-input {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #dce4ef;
+    border-radius: 7px;
+    background: #f9fbff;
+    color: #1d293b;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: .2s ease;
+}
+
+.sv-auth-input:focus {
+    background: white;
+    border-color: #173879;
+    box-shadow: 0 0 0 3px #17387912;
+}
+
+.sv-password-wrap {
+    position: relative;
+}
+
+.sv-password-wrap .sv-auth-input {
+    padding-right: 65px;
+}
+
+.sv-password-toggle {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: #173879;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.sv-auth-submit {
+    width: 100%;
+    padding: 12px;
+    margin-top: 20px;
+    background: #173879;
+    color: white;
+    border: 0;
+    border-radius: 7px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .25s;
+}
+
+.sv-auth-submit:hover {
+    background: #0d234b;
+    box-shadow: 0 5px 15px #17387922;
+}
+
+.sv-auth-submit:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+.sv-auth-message {
+    margin-top: 14px;
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    line-height: 1.5;
+    background: #eef3fb;
+    color: #173879;
+}
+
+.sv-auth-message.error {
+    background: #fff0f0;
+    color: #c62828;
+    border: 1px solid #f5cece;
+    animation: svShake .3s ease;
+}
+
+.sv-auth-message.success {
+    background: #eaf9ee;
+    color: #16803d;
+    border: 1px solid #ccebd5;
+}
+
+@keyframes svShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+.sv-auth-account {
+    text-align: center;
+    padding-top: 20px;
+}
+
+.sv-auth-check {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 12px;
+    border-radius: 50%;
+    background: #e1f7e9;
+    color: #15803d;
+    font-size: 29px;
+}
+
+.sv-auth-account h3 {
+    font-size: 19px;
+    color: #173879;
+}
+
+.sv-auth-account p {
+    color: #64748b;
+    font-size: 13px;
+    margin-top: 7px;
+}
+
+.sv-auth-logout {
+    width: 100%;
+    background: white;
+    border: 1px solid #d7e1ed;
+    color: #173879;
+    padding: 10px;
+    margin-top: 20px;
+    border-radius: 7px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.sv-auth-dialog [hidden] {
+    display: none !important;
+}
+
+@media (max-width: 650px) {
+
+    .sv-auth-right {
+        gap: 6px;
+        flex-direction: column;
+        align-items: flex-end;
+    }
+
+    .sv-login-trigger {
+        padding: 6px 12px;
+        font-size: 11px;
+    }
+
+    .sv-auth-dialog {
+        inset: 80px 15px auto auto;
+        max-height: calc(100dvh - 100px);
+    }
+
+    .sv-auth-panel {
+        padding: 20px;
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sv-auth-dialog,
+    .sv-auth-message,
+    .sv-login-trigger {
+        animation: none !important;
+        transition: none !important;
+    }
+}
