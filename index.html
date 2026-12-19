@@ -1,37 +1,2494 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIVMOR | Coming Soon</title>
+    <meta name="description" content="SIVMOR Gadgets - Explore our growing network of 60+ stores across Rajasthan, latest schemes, smartphones, gadgets and promotional videos.">
+    <meta name="theme-color" content="#173879">
+
+    <title>SIVMOR Gadgets | 60+ Stores Across Rajasthan</title>
+
     <style>
-        body {
+        :root {
+            --blue: #173879;
+            --dark-blue: #091c42;
+            --light-blue: #edf4ff;
+            --white: #ffffff;
+            --text: #18243a;
+            --muted: #64748b;
+            --border: #e1e8f0;
+            --shadow: 0 12px 35px rgba(23, 56, 121, .09);
+        }
+
+        * {
             margin: 0;
-            min-height: 100vh;
-            display: grid;
-            place-items: center;
-            background: #07151b;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--white);
+            color: var(--text);
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.7;
+        }
+
+        img {
+            max-width: 100%;
+            display: block;
+        }
+
+        button, a {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer;
+        }
+
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+
+        section {
+            scroll-margin-top: 90px;
+        }
+
+        .container {
+            width: min(1200px, 92%);
+            margin: auto;
+        }
+
+        .section {
+            padding: 80px 0;
+        }
+
+        .section-heading {
+            text-align: center;
+            margin-bottom: 38px;
+        }
+
+        .section-heading h2 {
+            color: var(--blue);
+            font-size: clamp(27px, 4vw, 38px);
+            line-height: 1.25;
+            margin-bottom: 10px;
+        }
+
+        .section-heading p {
+            color: var(--muted);
+            max-width: 760px;
+            margin: auto;
+        }
+
+        .heading-line {
+            width: 64px;
+            height: 4px;
+            background: var(--blue);
+            border-radius: 10px;
+            margin: 14px auto;
+        }
+
+        /* HEADER */
+
+        .top-strip {
+            background: var(--dark-blue);
             color: white;
-            font-family: Arial, sans-serif;
+            text-align: center;
+            font-size: 13px;
+            padding: 8px 15px;
+            letter-spacing: .4px;
+        }
+
+        .header {
+            background: white;
+            padding: 22px 0;
+        }
+
+        .header-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 25px;
+        }
+
+        .brand-logo {
+            display: inline-block;
+        }
+
+        .logo-image {
+            width: 210px;
+            height: auto;
+            object-fit: contain;
+        }
+
+        .logo-text {
+            line-height: 1;
+            color: var(--blue);
+        }
+
+        .logo-text strong {
+            display: block;
+            font-size: 42px;
+            font-weight: 900;
+            letter-spacing: 1px;
+        }
+
+        .logo-text small {
+            display: block;
+            color: #111;
+            text-align: center;
+            font-size: 18px;
+            letter-spacing: 5px;
+            margin-top: 7px;
+        }
+
+        .header-tagline {
+            color: var(--blue);
+            text-align: center;
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        .store-count {
+            text-align: right;
+        }
+
+        .store-count strong {
+            display: block;
+            color: var(--blue);
+            font-size: 38px;
+            line-height: 1;
+        }
+
+        .store-count span {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        /* NAVIGATION */
+
+        .navigation {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: var(--blue);
+            box-shadow: 0 3px 15px rgba(0, 0, 0, .09);
+        }
+
+        .nav-inner {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 55px;
+        }
+
+        .nav-links {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            list-style: none;
+            gap: 30px;
+        }
+
+        .nav-links a {
+            display: block;
+            color: white;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 15px 0;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: "";
+            position: absolute;
+            bottom: 9px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background: white;
+            transition: width .25s ease;
+        }
+
+        .nav-links a:hover::after,
+        .nav-links a:focus-visible::after {
+            width: 100%;
+        }
+
+        .menu-button {
+            display: none;
+            background: transparent;
+            border: 1px solid #ffffff55;
+            color: white;
+            border-radius: 7px;
+            padding: 4px 13px;
+            font-size: 24px;
+        }
+
+        /* HERO */
+
+        .hero {
+            background: linear-gradient(
+                125deg,
+                #071b43,
+                #173879 60%,
+                #2457aa
+            );
+            color: white;
+            overflow: hidden;
+        }
+
+        .hero-inner {
+            display: grid;
+            grid-template-columns: 1.1fr .9fr;
+            gap: 40px;
+            align-items: center;
+            min-height: 470px;
+            padding: 55px 0;
+        }
+
+        .hero-copy {
+            animation: fadeUp .8s ease both;
+        }
+
+        .hero-copy h1 {
+            font-size: clamp(36px, 5vw, 62px);
+            line-height: 1.13;
+            max-width: 720px;
+            margin-bottom: 20px;
+        }
+
+        .hero-copy p {
+            color: #dbe7fa;
+            font-size: 17px;
+            max-width: 580px;
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 27px;
+        }
+
+        .btn {
+            display: inline-block;
+            background: var(--blue);
+            border: 1px solid var(--blue);
+            color: white;
+            border-radius: 7px;
+            padding: 12px 22px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: transform .2s, opacity .2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            opacity: .92;
+        }
+
+        .btn-white {
+            background: white;
+            color: var(--blue);
+            border-color: white;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border-color: #ffffff90;
+            color: white;
+        }
+
+        .hero-media {
+            position: relative;
+        }
+
+        .hero-banner {
+            width: 100%;
+            height: 340px;
+            object-fit: contain;
+            border-radius: 15px;
+            background: #ffffff12;
+        }
+
+        .hero-fallback {
+            min-height: 280px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 40px;
+            text-align: center;
+            border: 1px solid #ffffff45;
+            border-radius: 18px;
+            background: #ffffff12;
+            backdrop-filter: blur(10px);
+        }
+
+        .hero-fallback strong {
+            font-size: clamp(65px, 10vw, 100px);
+            line-height: 1.05;
+        }
+
+        .hero-fallback h2 {
+            margin: 9px 0;
+            font-size: 23px;
+        }
+
+        .hero-fallback p {
+            color: #dbe7fa;
+        }
+
+        .slider-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding-bottom: 20px;
+        }
+
+        .slider-dot {
+            border: 0;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffffff55;
+        }
+
+        .slider-dot.active {
+            background: white;
+            width: 27px;
+            border-radius: 20px;
+        }
+
+        .slider-pause {
+            color: white;
+            background: transparent;
+            border: 1px solid #ffffff55;
+            border-radius: 5px;
+            padding: 3px 10px;
+            font-size: 12px;
+        }
+
+        /* BRANDS */
+
+        .brands-section {
+            padding: 35px 0;
+            border-bottom: 1px solid var(--border);
+            background: white;
+        }
+
+        .brands-title {
+            text-align: center;
+            font-size: 22px;
+            color: var(--blue);
+            margin-bottom: 20px;
+        }
+
+        .brand-rail {
+            display: flex;
+            gap: 11px;
+            overflow-x: auto;
+            scrollbar-width: thin;
+            padding: 7px 2px 15px;
+        }
+
+        .brand-card {
+            flex: 0 0 145px;
+            height: 75px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border);
+            background: white;
+            border-radius: 8px;
+            font-size: 18px;
+            font-weight: 800;
+            transition: box-shadow .2s, border-color .2s,
+                        transform .2s;
+        }
+
+        .brand-card:hover,
+        .brand-card[aria-pressed="true"] {
+            border-color: currentColor;
+            box-shadow: 0 5px 15px rgba(23,56,121,.12);
+            transform: translateY(-3px);
+        }
+
+        .samsung { color: #1428a0; font-size: 17px; }
+        .apple { color: #171717; font-size: 21px; }
+        .vivo { color: #415fff; font-size: 26px; }
+        .xiaomi { color: #ea580c; }
+        .oppo { color: #008a50; font-size: 23px; }
+        .realme { color: #a37a00; font-size: 23px; }
+        .oneplus { color: #eb0028; }
+        .motorola { color: #152949; }
+        .pixel { color: #4285f4; font-size: 16px; }
+        .nothing { color: #111; letter-spacing: 2px; font-size: 14px; }
+        .tecno { color: #0068ff; letter-spacing: 1px; }
+        .poco { color: #8c7000; font-size: 24px; letter-spacing: 1px; }
+        .lava { color: #c8202f; font-size: 24px; letter-spacing: 2px; }
+
+        /* STATS */
+
+        .stats-section {
+            background: var(--light-blue);
+            padding: 35px 0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+        }
+
+        .stat {
+            text-align: center;
+            padding: 18px;
+            border-right: 1px solid #d3e0f4;
+        }
+
+        .stat:last-child {
+            border: 0;
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 40px;
+            color: var(--blue);
+            line-height: 1.2;
+        }
+
+        .stat span {
+            display: block;
+            color: var(--muted);
+            font-size: 14px;
+            margin-top: 6px;
+        }
+
+        /* SCHEMES & GALLERY */
+
+        .scheme-section {
+            background: #f8faff;
+        }
+
+        .filter-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .filter-button {
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--blue);
+            padding: 8px 18px;
+            border-radius: 7px;
+        }
+
+        .filter-button:hover {
+            border-color: var(--blue);
+        }
+
+        .media-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+        }
+
+        .media-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            transition: transform .25s ease;
+        }
+
+        .media-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .scheme-photo-button {
+            width: 100%;
+            display: block;
+            border: 0;
+            background: #f1f5f9;
+        }
+
+        .scheme-photo-button img {
+            width: 100%;
+            height: 290px;
+            object-fit: contain;
+        }
+
+        .media-info {
+            padding: 19px;
+        }
+
+        .media-info h3 {
+            font-size: 18px;
+            line-height: 1.4;
+            color: var(--blue);
+        }
+
+        .media-info p {
+            font-size: 14px;
+            color: var(--muted);
+            margin-top: 6px;
+        }
+
+        .media-card video {
+            display: block;
+            background: #111;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+        }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            padding: 35px 20px;
+            border: 1px dashed #b8cbe8;
+            color: var(--muted);
+            border-radius: 12px;
             text-align: center;
         }
 
-        h1 {
-            font-size: 65px;
-            letter-spacing: 8px;
+        /* ABOUT */
+
+        .about-grid {
+            display: grid;
+            grid-template-columns: 1.1fr .9fr;
+            align-items: start;
+            gap: 40px;
+        }
+
+        .about-copy h2 {
+            color: var(--blue);
+            font-size: clamp(28px, 4vw, 40px);
+            line-height: 1.2;
+            margin-bottom: 20px;
+        }
+
+        .about-copy p {
+            color: #475569;
+            margin-bottom: 17px;
+        }
+
+        .journey-card {
+            background: #f4f7fc;
+            border: 1px solid var(--border);
+            padding: 30px;
+            border-radius: 16px;
+        }
+
+        .journey-card h3 {
+            color: var(--blue);
+            margin-bottom: 24px;
+        }
+
+        .timeline-item {
+            border-left: 2px solid #c4d3e9;
+            padding-left: 22px;
+            padding-bottom: 25px;
+            position: relative;
+        }
+
+        .timeline-item::before {
+            content: "";
+            position: absolute;
+            width: 12px;
+            height: 12px;
+            background: var(--blue);
+            border-radius: 50%;
+            top: 8px;
+            left: -7px;
+        }
+
+        .timeline-item:last-child {
+            padding-bottom: 0;
+        }
+
+        .timeline-item h4 {
+            color: var(--blue);
+            font-size: 22px;
+        }
+
+        .timeline-item p {
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        /* PRODUCTS */
+
+        .products-section {
+            background: #f8faff;
+        }
+
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+        }
+
+        .product-card {
+            padding: 25px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: white;
+            text-align: center;
+        }
+
+        .product-card h3 {
+            color: var(--blue);
+            font-size: 17px;
+        }
+
+        /* STORES */
+
+        .stores-banner {
+            background: linear-gradient(
+                120deg, #102750, #2456a4
+            );
+            color: white;
+            padding: 45px 35px;
+            border-radius: 17px;
+            text-align: center;
+        }
+
+        .stores-banner strong {
+            display: block;
+            font-size: clamp(60px, 9vw, 92px);
+            line-height: 1.1;
+        }
+
+        .stores-banner h2 {
+            font-size: 30px;
+            margin: 12px 0;
+        }
+
+        .stores-banner p {
+            color: #dbeafe;
+            max-width: 650px;
+            margin: auto;
+        }
+
+        .store-list {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            margin-top: 25px;
+        }
+
+        .store-card {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .store-card h3 {
+            color: var(--blue);
+            font-size: 17px;
+        }
+
+        .store-card p {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        /* MISSION & VISION */
+
+        .values-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 23px;
+        }
+
+        .value-card {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 30px;
+            background: white;
+        }
+
+        .value-card h3 {
+            font-size: 23px;
+            color: var(--blue);
+            margin-bottom: 10px;
+        }
+
+        .value-card p {
+            color: #475569;
+        }
+
+        /* FRANCHISE */
+
+        .franchise-section {
+            background: var(--light-blue);
+        }
+
+        .franchise-layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: center;
+            gap: 35px;
+        }
+
+        .franchise-layout h2 {
+            color: var(--blue);
+            font-size: 35px;
+            line-height: 1.3;
+            margin-bottom: 16px;
+        }
+
+        .franchise-layout p {
+            color: #475569;
+            margin-bottom: 22px;
+        }
+
+        .benefit-list {
+            list-style: none;
+            display: grid;
+            gap: 12px;
+        }
+
+        .benefit-list li {
+            border: 1px solid #dbe5f5;
+            padding: 14px 20px;
+            border-radius: 8px;
+            background: white;
+            font-weight: 600;
+            color: var(--blue);
+        }
+
+        .benefit-list li::before {
+            content: "✓";
+            color: #16834a;
+            margin-right: 10px;
+        }
+
+        /* CONTACT */
+
+        .contact-details {
+            display: flex;
+            align-items: stretch;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        .contact-card {
+            padding: 20px 30px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            text-align: center;
+            background: white;
+        }
+
+        .contact-card h3 {
+            color: var(--blue);
+            margin-bottom: 8px;
+        }
+
+        .contact-card a {
+            color: var(--blue);
+            overflow-wrap: anywhere;
+        }
+
+        /* FOOTER */
+
+        .footer {
+            color: #e4ecf9;
+            background: var(--dark-blue);
+            padding: 45px 0 22px;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr 1fr;
+            gap: 35px;
+            margin-bottom: 35px;
+        }
+
+        .footer h3 {
+            color: white;
             margin-bottom: 15px;
         }
 
-        p {
-            color: #aabfc9;
-            font-size: 18px;
+        .footer p {
+            color: #b6c9e4;
+            font-size: 14px;
+        }
+
+        .footer-links {
+            list-style: none;
+            font-size: 14px;
+        }
+
+        .footer-links li {
+            margin-bottom: 8px;
+        }
+
+        .footer-links a:hover {
+            text-decoration: underline;
+        }
+
+        .copyright {
+            border-top: 1px solid #ffffff20;
+            text-align: center;
+            padding-top: 18px;
+            font-size: 13px;
+            color: #b6c9e4;
+        }
+
+        /* PHOTO LIGHTBOX */
+
+        .photo-dialog {
+            border: none;
+            border-radius: 12px;
+            max-width: 94vw;
+            max-height: 94vh;
+            width: max-content;
+            margin: auto;
+            background: #111;
+            color: white;
+            padding: 10px;
+        }
+
+        .photo-dialog::backdrop {
+            background: rgba(0, 0, 0, .83);
+        }
+
+        .photo-dialog img {
+            max-width: 90vw;
+            max-height: 80vh;
+            object-fit: contain;
+        }
+
+        .dialog-close {
+            display: block;
+            margin-left: auto;
+            margin-bottom: 8px;
+            background: white;
+            border: 0;
+            border-radius: 6px;
+            padding: 6px 15px;
+        }
+
+        /* ANIMATIONS */
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .reveal {
+            opacity: 0;
+            transform: translateY(22px);
+            transition: opacity .7s ease,
+                        transform .7s ease;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        /* MOBILE RESPONSIVE */
+
+        @media (max-width: 950px) {
+            .header-tagline {
+                display: none;
+            }
+
+            .nav-links {
+                gap: 19px;
+            }
+
+            .hero-inner {
+                gap: 25px;
+            }
+
+            .media-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 700px) {
+            .section {
+                padding: 50px 0;
+            }
+
+            .header {
+                padding: 17px 0;
+            }
+
+            .logo-image {
+                width: 145px;
+            }
+
+            .logo-text strong {
+                font-size: 29px;
+            }
+
+            .logo-text small {
+                font-size: 12px;
+                letter-spacing: 3px;
+            }
+
+            .store-count strong {
+                font-size: 30px;
+            }
+
+            .store-count span {
+                font-size: 11px;
+            }
+
+            .nav-inner {
+                justify-content: flex-end;
+                padding: 7px 0;
+            }
+
+            .menu-button {
+                display: block;
+            }
+
+            .nav-links {
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                background: var(--blue);
+                display: none;
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0;
+                padding: 10px 6% 20px;
+            }
+
+            .nav-links.open {
+                display: flex;
+            }
+
+            .nav-links a {
+                border-bottom: 1px solid #ffffff20;
+                padding: 13px 0;
+            }
+
+            .hero-inner,
+            .about-grid,
+            .franchise-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .hero-inner {
+                padding: 40px 0;
+                min-height: auto;
+            }
+
+            .hero-copy h1 {
+                font-size: 36px;
+            }
+
+            .hero-copy p {
+                font-size: 15px;
+            }
+
+            .hero-banner {
+                height: 240px;
+            }
+
+            .hero-fallback {
+                min-height: 205px;
+                padding: 23px;
+            }
+
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .stat {
+                border: 0;
+                padding: 15px 8px;
+            }
+
+            .stat strong {
+                font-size: 33px;
+            }
+
+            .media-grid,
+            .store-list,
+            .product-grid,
+            .values-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 13px;
+            }
+
+            .scheme-photo-button img {
+                height: 200px;
+            }
+
+            .media-info {
+                padding: 12px;
+            }
+
+            .media-info h3 {
+                font-size: 15px;
+            }
+
+            .product-card,
+            .value-card {
+                padding: 18px;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .franchise-layout h2 {
+                font-size: 29px;
+            }
+
+            .brand-card {
+                flex-basis: 130px;
+                height: 65px;
+            }
+        }
+
+        @media (max-width: 430px) {
+            .media-grid,
+            .values-grid,
+            .store-list {
+                grid-template-columns: 1fr;
+            }
+
+            .scheme-photo-button img {
+                height: 290px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto;
+            }
+
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+
+            .reveal {
+                opacity: 1;
+                transform: none;
+            }
         }
     </style>
 </head>
+
 <body>
-    <main>
-        <h1>SIVMOR</h1>
-        <p>Our New Website Is Coming Soon</p>
-    </main>
+
+    <!-- TOP HEADER -->
+
+    <div class="top-strip">
+        A Retail Brand of Ganpati Group
+    </div>
+
+    <header class="header" id="home">
+        <div class="container header-inner">
+
+            <a href="#home" class="brand-logo"
+               aria-label="SIVMOR Home">
+
+                <img
+                    src="assets/logo/sivmor.png"
+                    alt="SIVMOR Gadgets"
+                    class="logo-image"
+                    id="logoImage"
+                    onerror="this.hidden=true; document.getElementById('logoFallback').hidden=false"
+                >
+
+                <div class="logo-text"
+                     id="logoFallback" hidden>
+                    <strong>SiVMOR</strong>
+                    <small>GADGETS</small>
+                </div>
+
+            </a>
+
+            <div class="header-tagline">
+                Rajasthan's Multi-Brand<br>
+                Mobile & Gadgets Retail Chain
+            </div>
+
+            <div class="store-count">
+                <strong>60+</strong>
+                <span>Stores in Rajasthan</span>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- NAVIGATION -->
+
+    <nav class="navigation" aria-label="Main navigation">
+        <div class="container nav-inner">
+
+            <button class="menu-button"
+                    id="menuButton"
+                    aria-label="Open navigation"
+                    aria-controls="navLinks"
+                    aria-expanded="false">
+                ☰
+            </button>
+
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#about">About Us</a></li>
+                <li><a href="#stores">Stores</a></li>
+                <li><a href="#schemes">Schemes</a></li>
+                <li><a href="#gallery">Video Gallery</a></li>
+                <li><a href="#franchise">Franchise</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ul>
+
+        </div>
+    </nav>
+
+    <!-- HERO SECTION -->
+
+    <section class="hero" id="heroSection">
+
+        <div class="container hero-inner">
+
+            <div class="hero-copy">
+                <h1 id="heroTitle">
+                    Your Trusted Destination for Technology
+                </h1>
+
+                <p id="heroDescription">
+                    Explore leading smartphone brands,
+                    latest gadgets and exclusive schemes
+                    across our growing retail network
+                    in Rajasthan.
+                </p>
+
+                <div class="hero-actions">
+                    <a href="#schemes" class="btn btn-white">
+                        Explore Schemes
+                    </a>
+
+                    <a href="#about" class="btn btn-outline">
+                        Discover SIVMOR
+                    </a>
+                </div>
+            </div>
+
+            <div class="hero-media">
+
+                <img
+                    id="heroBanner"
+                    class="hero-banner"
+                    alt=""
+                    hidden
+                >
+
+                <div id="heroFallback"
+                     class="hero-fallback">
+
+                    <strong>60+</strong>
+                    <h2>Stores Across Rajasthan</h2>
+                    <p>Growing together since 2022</p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="slider-controls"
+             id="sliderControls"></div>
+
+    </section>
+
+    <!-- ALL 13 BRANDS -->
+
+    <section class="brands-section">
+
+        <div class="container">
+
+            <h2 class="brands-title">
+                Our Leading Brands
+            </h2>
+
+            <div class="brand-rail" id="brandRail">
+
+                <button class="brand-card samsung"
+                        data-brand="Samsung"
+                        aria-pressed="false">
+                    SAMSUNG
+                </button>
+
+                <button class="brand-card apple"
+                        data-brand="Apple"
+                        aria-pressed="false">
+                    Apple
+                </button>
+
+                <button class="brand-card vivo"
+                        data-brand="vivo"
+                        aria-pressed="false">
+                    vivo
+                </button>
+
+                <button class="brand-card xiaomi"
+                        data-brand="Xiaomi"
+                        aria-pressed="false">
+                    Xiaomi
+                </button>
+
+                <button class="brand-card oppo"
+                        data-brand="OPPO"
+                        aria-pressed="false">
+                    OPPO
+                </button>
+
+                <button class="brand-card realme"
+                        data-brand="realme"
+                        aria-pressed="false">
+                    realme
+                </button>
+
+                <button class="brand-card oneplus"
+                        data-brand="OnePlus"
+                        aria-pressed="false">
+                    OnePlus
+                </button>
+
+                <button class="brand-card motorola"
+                        data-brand="motorola"
+                        aria-pressed="false">
+                    motorola
+                </button>
+
+                <button class="brand-card pixel"
+                        data-brand="Google Pixel"
+                        aria-pressed="false">
+                    Google Pixel
+                </button>
+
+                <button class="brand-card nothing"
+                        data-brand="Nothing"
+                        aria-pressed="false">
+                    NOTHING
+                </button>
+
+                <button class="brand-card tecno"
+                        data-brand="TECNO"
+                        aria-pressed="false">
+                    TECNO
+                </button>
+
+                <button class="brand-card poco"
+                        data-brand="POCO"
+                        aria-pressed="false">
+                    POCO
+                </button>
+
+                <button class="brand-card lava"
+                        data-brand="LAVA"
+                        aria-pressed="false">
+                    LAVA
+                </button>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- COMPANY STATISTICS -->
+
+    <section class="stats-section">
+
+        <div class="container stats-grid">
+
+            <div class="stat">
+                <strong data-count="60"
+                        data-suffix="+">60+</strong>
+                <span>Stores Across Rajasthan</span>
+            </div>
+
+            <div class="stat">
+                <strong data-count="13">13</strong>
+                <span>Leading Mobile Brands</span>
+            </div>
+
+            <div class="stat">
+                <strong>2022</strong>
+                <span>SIVMOR Established</span>
+            </div>
+
+            <div class="stat">
+                <strong>2007</strong>
+                <span>Ganpati Group Since</span>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- LATEST SCHEMES -->
+
+    <section class="section scheme-section" id="schemes">
+
+        <div class="container">
+
+            <div class="section-heading">
+                <h2>Latest Schemes & Offers</h2>
+                <div class="heading-line"></div>
+                <p>Discover our latest promotional campaigns.</p>
+            </div>
+
+            <div class="filter-bar">
+                <span id="schemeFilterLabel">
+                    All brands
+                </span>
+                <button class="filter-button"
+                        id="resetFilter">
+                    Show All Brands
+                </button>
+            </div>
+
+            <div class="media-grid"
+                 id="schemesGrid"
+                 aria-live="polite">
+
+                <div class="empty-state">
+                    Loading schemes...
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ABOUT US -->
+
+    <section class="section" id="about">
+
+        <div class="container about-grid">
+
+            <div class="about-copy reveal">
+
+                <h2>
+                    From 4 Stores to a Growing
+                    Network of 60+
+                </h2>
+
+                <p>
+                    SIVMOR is a growing multi-brand
+                    mobile and electronics retail chain
+                    in Rajasthan, focused on delivering
+                    genuine technology products and a
+                    trusted customer experience.
+                </p>
+
+                <p>
+                    A proud retail brand of the
+                    <strong>Ganpati Group</strong>,
+                    a business group serving Western
+                    Rajasthan since 2007.
+                </p>
+
+                <p>
+                    With more than 60 stores across
+                    Rajasthan, SIVMOR brings leading
+                    smartphone brands, gadgets,
+                    accessories and electronics
+                    together under one roof.
+                </p>
+
+                <a href="#stores" class="btn">
+                    Our Store Network
+                </a>
+
+            </div>
+
+            <div class="journey-card reveal">
+
+                <h3>Our Journey</h3>
+
+                <div class="timeline-item">
+                    <h4>2007</h4>
+                    <p>
+                        Ganpati Group began its business
+                        journey in Western Rajasthan.
+                    </p>
+                </div>
+
+                <div class="timeline-item">
+                    <h4>2022</h4>
+                    <p>
+                        SIVMOR launched with four retail
+                        stores in Jodhpur.
+                    </p>
+                </div>
+
+                <div class="timeline-item">
+                    <h4>Today — 60+ Stores</h4>
+                    <p>
+                        A growing retail network connecting
+                        customers across Rajasthan with
+                        the latest technology.
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- WHAT WE OFFER -->
+
+    <section class="section products-section">
+
+        <div class="container">
+
+            <div class="section-heading">
+                <h2>What We Offer</h2>
+                <div class="heading-line"></div>
+            </div>
+
+            <div class="product-grid">
+
+                <div class="product-card reveal">
+                    <h3>Smartphones</h3>
+                </div>
+
+                <div class="product-card reveal">
+                    <h3>Tablets</h3>
+                </div>
+
+                <div class="product-card reveal">
+                    <h3>Smart TVs</h3>
+                </div>
+
+                <div class="product-card reveal">
+                    <h3>Audio Products</h3>
+                </div>
+
+                <div class="product-card reveal">
+                    <h3>Mobile Accessories</h3>
+                </div>
+
+                <div class="product-card reveal">
+                    <h3>Air Conditioners</h3>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- STORE NETWORK -->
+
+    <section class="section" id="stores">
+
+        <div class="container">
+
+            <div class="stores-banner reveal">
+
+                <strong>60+</strong>
+
+                <h2>Stores Across Rajasthan</h2>
+
+                <p>
+                    From our beginnings in Jodhpur,
+                    SIVMOR continues to grow its retail
+                    presence throughout Rajasthan.
+                </p>
+
+            </div>
+
+            <div id="storeList" class="store-list"></div>
+
+        </div>
+
+    </section>
+
+    <!-- VIDEO GALLERY -->
+
+    <section class="section products-section"
+             id="gallery">
+
+        <div class="container">
+
+            <div class="section-heading">
+                <h2>Video Gallery</h2>
+                <div class="heading-line"></div>
+                <p>
+                    Explore SIVMOR campaigns, promotions
+                    and company videos.
+                </p>
+            </div>
+
+            <div class="media-grid"
+                 id="videoGrid"
+                 aria-live="polite">
+
+                <div class="empty-state">
+                    Loading videos...
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- MISSION & VISION -->
+
+    <section class="section">
+
+        <div class="container">
+
+            <div class="section-heading">
+                <h2>Our Mission & Vision</h2>
+                <div class="heading-line"></div>
+            </div>
+
+            <div class="values-grid">
+
+                <div class="value-card reveal">
+                    <h3>Our Mission</h3>
+
+                    <p>
+                        To provide the best technology
+                        products at competitive prices
+                        with an exceptional customer
+                        experience.
+                    </p>
+                </div>
+
+                <div class="value-card reveal">
+                    <h3>Our Vision</h3>
+
+                    <p>
+                        To strengthen our retail network
+                        across Rajasthan through COCO
+                        and FOCO business models.
+                    </p>
+                </div>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- FRANCHISE -->
+
+    <section class="section franchise-section"
+             id="franchise">
+
+        <div class="container franchise-layout">
+
+            <div class="reveal">
+
+                <h2>Grow With SIVMOR</h2>
+
+                <p>
+                    We welcome mobile retailers and
+                    entrepreneurs who share our vision
+                    of building a trusted retail network
+                    across Rajasthan.
+                </p>
+
+                <a href="#contact" class="btn">
+                    Franchise Contact
+                </a>
+
+            </div>
+
+            <ul class="benefit-list reveal">
+
+                <li>Strong Brand Support</li>
+                <li>Exclusive Schemes & Offers</li>
+                <li>Marketing Assistance</li>
+                <li>Operational Guidance</li>
+                <li>COCO & FOCO Models</li>
+
+            </ul>
+
+        </div>
+
+    </section>
+
+    <!-- CONTACT -->
+
+    <section class="section" id="contact">
+
+        <div class="container">
+
+            <div class="section-heading">
+                <h2>Connect With SIVMOR</h2>
+                <div class="heading-line"></div>
+            </div>
+
+            <div class="contact-details"
+                 id="contactDetails"></div>
+
+        </div>
+
+    </section>
+
+    <!-- FOOTER -->
+
+    <footer class="footer">
+
+        <div class="container">
+
+            <div class="footer-grid">
+
+                <div>
+                    <h3>SIVMOR GADGETS</h3>
+
+                    <p>
+                        A retail brand of Ganpati Group,
+                        with a growing network of 60+
+                        stores across Rajasthan.
+                    </p>
+                </div>
+
+                <div>
+                    <h3>Quick Links</h3>
+
+                    <ul class="footer-links">
+                        <li><a href="#home">Home</a></li>
+                        <li><a href="#about">About Us</a></li>
+                        <li><a href="#stores">Our Stores</a></li>
+                        <li><a href="#franchise">Franchise</a></li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h3>Explore</h3>
+
+                    <ul class="footer-links">
+                        <li><a href="#schemes">Latest Schemes</a></li>
+                        <li><a href="#gallery">Video Gallery</a></li>
+                        <li><a href="#contact">Contact Us</a></li>
+                    </ul>
+                </div>
+
+            </div>
+
+            <div class="copyright">
+                © <span id="currentYear"></span>
+                SIVMOR Gadgets. All rights reserved.
+            </div>
+
+        </div>
+
+    </footer>
+
+    <!-- FULLSCREEN PHOTO VIEWER -->
+
+    <dialog id="photoDialog"
+            class="photo-dialog"
+            aria-label="Scheme photo preview">
+
+        <button id="closeDialog"
+                class="dialog-close"
+                aria-label="Close photo preview">
+            Close ✕
+        </button>
+
+        <img id="dialogImage" alt="Scheme preview">
+
+    </dialog>
+
+    <script>
+        "use strict";
+
+        const $ = id => document.getElementById(id);
+
+        let content = {
+            banners: [],
+            schemes: [],
+            videos: [],
+            stores: [],
+            contact: {}
+        };
+
+        let selectedBrand = "";
+        let currentSlide = 0;
+        let slideTimer = null;
+        let sliderPaused = false;
+
+        const reduceMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        const defaultBanners = [
+            {
+                title: "Your Trusted Destination for Technology",
+                description:
+                    "Explore leading smartphone brands, latest gadgets and exclusive schemes across Rajasthan."
+            },
+            {
+                title: "60+ Stores Across Rajasthan",
+                description:
+                    "A growing retail network bringing technology closer to you."
+            },
+            {
+                title: "Discover the Latest SIVMOR Campaigns",
+                description:
+                    "Explore our promotional schemes, brand offers and featured videos."
+            }
+        ];
+
+        let slides = defaultBanners;
+
+        // Safe local asset paths
+
+        function assetPath(path) {
+            if (typeof path !== "string") return "";
+
+            if (!path.startsWith("assets/") ||
+                path.includes("..") ||
+                /[\\?#]/.test(path)) {
+                return "";
+            }
+
+            return path;
+        }
+
+        function createElement(tag, className, text) {
+            const element = document.createElement(tag);
+
+            if (className) {
+                element.className = className;
+            }
+
+            if (text !== undefined) {
+                element.textContent = String(text);
+            }
+
+            return element;
+        }
+
+        // Mobile menu
+
+        $("menuButton").addEventListener("click", () => {
+            const isOpen = $("navLinks")
+                .classList.toggle("open");
+
+            $("menuButton").setAttribute(
+                "aria-expanded", String(isOpen)
+            );
+
+            $("menuButton").setAttribute(
+                "aria-label",
+                isOpen ? "Close navigation" : "Open navigation"
+            );
+        });
+
+        document.querySelectorAll("#navLinks a")
+            .forEach(link => {
+                link.addEventListener("click", () => {
+                    $("navLinks").classList.remove("open");
+                    $("menuButton").setAttribute(
+                        "aria-expanded", "false"
+                    );
+                });
+            });
+
+        // Hero slider
+
+        function showSlide(index) {
+            currentSlide =
+                (index + slides.length) % slides.length;
+
+            const slide = slides[currentSlide];
+
+            $("heroTitle").textContent =
+                slide.title || "Welcome to SIVMOR";
+
+            $("heroDescription").textContent =
+                slide.description || "";
+
+            const image = assetPath(slide.image);
+
+            $("heroBanner").hidden = !image;
+            $("heroFallback").hidden = Boolean(image);
+
+            if (image) {
+                $("heroBanner").src = image;
+                $("heroBanner").alt =
+                    slide.alt || slide.title || "SIVMOR banner";
+            } else {
+                $("heroBanner").removeAttribute("src");
+            }
+
+            document.querySelectorAll(".slider-dot")
+                .forEach((dot, i) => {
+                    dot.classList.toggle(
+                        "active", i === currentSlide
+                    );
+
+                    dot.setAttribute(
+                        "aria-current",
+                        String(i === currentSlide)
+                    );
+                });
+        }
+
+        $("heroBanner").addEventListener("error", () => {
+            $("heroBanner").hidden = true;
+            $("heroFallback").hidden = false;
+        });
+
+        function stopSlider() {
+            clearInterval(slideTimer);
+        }
+
+        function startSlider() {
+            stopSlider();
+
+            if (reduceMotion || sliderPaused ||
+                slides.length < 2) {
+                return;
+            }
+
+            slideTimer = setInterval(() => {
+                showSlide(currentSlide + 1);
+            }, 6000);
+        }
+
+        function setupSlider() {
+            $("sliderControls").replaceChildren();
+
+            slides.forEach((slide, i) => {
+                const dot = createElement(
+                    "button", "slider-dot"
+                );
+
+                dot.setAttribute(
+                    "aria-label", "Show banner " + (i + 1)
+                );
+
+                dot.addEventListener("click", () => {
+                    showSlide(i);
+                    startSlider();
+                });
+
+                $("sliderControls").append(dot);
+            });
+
+            if (slides.length > 1 && !reduceMotion) {
+                const pause = createElement(
+                    "button", "slider-pause", "Pause"
+                );
+
+                pause.addEventListener("click", () => {
+                    sliderPaused = !sliderPaused;
+
+                    pause.textContent =
+                        sliderPaused ? "Play" : "Pause";
+
+                    startSlider();
+                });
+
+                $("sliderControls").append(pause);
+            }
+
+            showSlide(0);
+            startSlider();
+        }
+
+        $("heroSection").addEventListener(
+            "mouseenter", stopSlider
+        );
+
+        $("heroSection").addEventListener(
+            "mouseleave", startSlider
+        );
+
+        // Brand slider
+
+        let brandHover = false;
+
+        const rail = $("brandRail");
+
+        rail.addEventListener("mouseenter", () => {
+            brandHover = true;
+        });
+
+        rail.addEventListener("mouseleave", () => {
+            brandHover = false;
+        });
+
+        if (!reduceMotion) {
+            setInterval(() => {
+                if (brandHover ||
+                    rail.contains(document.activeElement)) {
+                    return;
+                }
+
+                const end =
+                    rail.scrollWidth - rail.clientWidth;
+
+                if (end <= 0) return;
+
+                if (rail.scrollLeft >= end - 3) {
+                    rail.scrollTo({
+                        left: 0,
+                        behavior: "smooth"
+                    });
+                } else {
+                    rail.scrollBy({
+                        left: 156,
+                        behavior: "smooth"
+                    });
+                }
+            }, 2600);
+        }
+
+        // Brand filters
+
+        document.querySelectorAll(".brand-card")
+            .forEach(button => {
+                button.addEventListener("click", () => {
+                    selectedBrand = button.dataset.brand;
+
+                    updateBrandFilter();
+
+                    document.getElementById("schemes")
+                        .scrollIntoView({
+                            behavior: reduceMotion
+                                ? "auto" : "smooth"
+                        });
+                });
+            });
+
+        $("resetFilter").addEventListener("click", () => {
+            selectedBrand = "";
+            updateBrandFilter();
+        });
+
+        function updateBrandFilter() {
+            document.querySelectorAll(".brand-card")
+                .forEach(button => {
+                    button.setAttribute(
+                        "aria-pressed",
+                        String(
+                            button.dataset.brand === selectedBrand
+                        )
+                    );
+                });
+
+            $("schemeFilterLabel").textContent =
+                selectedBrand
+                    ? "Showing: " + selectedBrand
+                    : "All brands";
+
+            renderSchemes();
+            renderVideos();
+        }
+
+        function matchesBrand(item) {
+            if (!selectedBrand) return true;
+
+            return String(item.brand || "")
+                .toLowerCase() ===
+                selectedBrand.toLowerCase();
+        }
+
+        // Scheme dates (Indian local calendar)
+
+        function todayIndia() {
+            return new Date(
+                Date.now() + 330 * 60 * 1000
+            ).toISOString().slice(0, 10);
+        }
+
+        function isActiveScheme(item) {
+            if (item.active === false) return false;
+
+            const expiry = item.validUntil || "";
+
+            if (!expiry) return true;
+
+            return expiry >= todayIndia();
+        }
+
+        function newestFirst(a, b) {
+            return String(b.date || "")
+                .localeCompare(String(a.date || ""));
+        }
+
+        function emptyState(grid, message) {
+            grid.append(
+                createElement("div", "empty-state", message)
+            );
+        }
+
+        // Scheme photo gallery
+
+        function renderSchemes() {
+            const grid = $("schemesGrid");
+            grid.replaceChildren();
+
+            const schemes = content.schemes
+                .filter(item =>
+                    isActiveScheme(item) &&
+                    matchesBrand(item) &&
+                    assetPath(item.image)
+                )
+                .sort(newestFirst);
+
+            if (!schemes.length) {
+                emptyState(
+                    grid,
+                    selectedBrand
+                        ? "No active schemes for " + selectedBrand + "."
+                        : "New schemes will be published here."
+                );
+
+                return;
+            }
+
+            schemes.forEach(item => {
+                const card = createElement(
+                    "article", "media-card"
+                );
+
+                const photoButton = createElement(
+                    "button", "scheme-photo-button"
+                );
+
+                const img = createElement("img");
+
+                img.src = assetPath(item.image);
+                img.alt = item.title || "SIVMOR scheme";
+                img.loading = "lazy";
+
+                photoButton.setAttribute(
+                    "aria-label",
+                    "View " + img.alt
+                );
+
+                photoButton.addEventListener("click", () => {
+                    $("dialogImage").src = img.src;
+                    $("dialogImage").alt = img.alt;
+                    $("photoDialog").showModal();
+                });
+
+                img.addEventListener("error", () => {
+                    photoButton.disabled = true;
+                    photoButton.replaceChildren(
+                        createElement(
+                            "p", "empty-state",
+                            "Photo currently unavailable."
+                        )
+                    );
+                });
+
+                photoButton.append(img);
+
+                const info = createElement(
+                    "div", "media-info"
+                );
+
+                info.append(
+                    createElement(
+                        "h3", "",
+                        item.title || "New Scheme"
+                    )
+                );
+
+                if (item.description) {
+                    info.append(
+                        createElement(
+                            "p", "", item.description
+                        )
+                    );
+                }
+
+                if (item.validUntil) {
+                    info.append(
+                        createElement(
+                            "p", "",
+                            "Valid until: " + item.validUntil
+                        )
+                    );
+                }
+
+                card.append(photoButton, info);
+                grid.append(card);
+            });
+        }
+
+        $("closeDialog").addEventListener("click", () => {
+            $("photoDialog").close();
+        });
+
+        $("photoDialog").addEventListener("click", event => {
+            if (event.target === $("photoDialog")) {
+                $("photoDialog").close();
+            }
+        });
+
+        $("photoDialog").addEventListener("close", () => {
+            $("dialogImage").removeAttribute("src");
+        });
+
+        // Video gallery
+
+        function renderVideos() {
+            const grid = $("videoGrid");
+            grid.replaceChildren();
+
+            const videos = content.videos
+                .filter(item =>
+                    item.active !== false &&
+                    matchesBrand(item) &&
+                    assetPath(item.src)
+                )
+                .sort(newestFirst);
+
+            if (!videos.length) {
+                emptyState(
+                    grid,
+                    selectedBrand
+                        ? "No videos for " + selectedBrand + "."
+                        : "Our latest promotional videos will appear here."
+                );
+
+                return;
+            }
+
+            videos.forEach(item => {
+                const card = createElement(
+                    "article", "media-card"
+                );
+
+                const video = createElement("video");
+
+                video.src = assetPath(item.src);
+                video.controls = true;
+                video.preload = "none";
+                video.playsInline = true;
+
+                video.setAttribute(
+                    "aria-label",
+                    item.title || "SIVMOR promotional video"
+                );
+
+                const poster = assetPath(item.thumbnail);
+
+                if (poster) {
+                    video.poster = poster;
+                }
+
+                video.addEventListener("play", () => {
+                    document.querySelectorAll("video")
+                        .forEach(other => {
+                            if (other !== video) {
+                                other.pause();
+                            }
+                        });
+                });
+
+                const captionFile = assetPath(item.captions);
+
+                if (captionFile) {
+                    const track = document.createElement("track");
+                    track.kind = "captions";
+                    track.label = "English";
+                    track.srclang = "en";
+                    track.src = captionFile;
+                    video.append(track);
+                }
+
+                const info = createElement(
+                    "div", "media-info"
+                );
+
+                info.append(
+                    createElement(
+                        "h3", "",
+                        item.title || "Promotional Video"
+                    )
+                );
+
+                if (item.description) {
+                    info.append(
+                        createElement(
+                            "p", "", item.description
+                        )
+                    );
+                }
+
+                card.append(video, info);
+                grid.append(card);
+            });
+        }
+
+        // Store directory
+
+        function renderStores() {
+            const list = $("storeList");
+            list.replaceChildren();
+
+            content.stores.forEach(store => {
+                const card = createElement(
+                    "article", "store-card"
+                );
+
+                card.append(
+                    createElement(
+                        "h3", "",
+                        store.name || "SIVMOR Store"
+                    ),
+                    createElement(
+                        "p", "", store.city || ""
+                    ),
+                    createElement(
+                        "p", "", store.address || ""
+                    )
+                );
+
+                list.append(card);
+            });
+        }
+
+        // Contact details
+
+        function renderContact() {
+            const details = $("contactDetails");
+            details.replaceChildren();
+
+            const contact = content.contact || {};
+
+            function addContact(title, label, href) {
+                const card = createElement(
+                    "div", "contact-card"
+                );
+
+                card.append(
+                    createElement("h3", "", title)
+                );
+
+                const link = createElement(
+                    "a", "", label
+                );
+
+                link.href = href;
+                card.append(link);
+                details.append(card);
+            }
+
+            if (contact.phone &&
+                /^[+\d ()-]+$/.test(contact.phone)) {
+
+                addContact(
+                    "Phone",
+                    contact.phone,
+                    "tel:" +
+                    contact.phone.replace(/[^\d+]/g, "")
+                );
+            }
+
+            if (contact.email &&
+                /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+                    .test(contact.email)) {
+
+                addContact(
+                    "Email",
+                    contact.email,
+                    "mailto:" + contact.email
+                );
+            }
+
+            if (contact.whatsapp &&
+                /^\d{10,15}$/.test(contact.whatsapp)) {
+
+                addContact(
+                    "WhatsApp",
+                    "Chat With SIVMOR",
+                    "https://wa.me/" + contact.whatsapp
+                );
+            }
+
+            if (!details.children.length) {
+                details.append(
+                    createElement(
+                        "p", "empty-state",
+                        "Official contact details will be published here."
+                    )
+                );
+            }
+        }
+
+        // Fetch content from JSON
+
+        async function loadContent() {
+            try {
+                const response = await fetch(
+                    "data/media.json",
+                    { cache: "no-cache" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Media file unavailable");
+                }
+
+                const data = await response.json();
+
+                for (const key of [
+                    "banners", "schemes",
+                    "videos", "stores"
+                ]) {
+                    content[key] = Array.isArray(data[key])
+                        ? data[key] : [];
+                }
+
+                content.contact = data.contact || {};
+
+                if (content.banners.length) {
+                    slides = content.banners.filter(
+                        item => item &&
+                                item.active !== false
+                    );
+
+                    if (!slides.length) {
+                        slides = defaultBanners;
+                    }
+                }
+
+            } catch (error) {
+                console.warn(error.message);
+            }
+
+            setupSlider();
+            renderSchemes();
+            renderVideos();
+            renderStores();
+            renderContact();
+        }
+
+        // Scroll reveal effect
+
+        if ("IntersectionObserver" in window &&
+            !reduceMotion) {
+
+            const observer = new IntersectionObserver(
+                entries => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            entry.target.classList.add(
+                                "visible"
+                            );
+
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                },
+                { threshold: .12 }
+            );
+
+            document.querySelectorAll(".reveal")
+                .forEach(element => {
+                    observer.observe(element);
+                });
+
+        } else {
+            document.querySelectorAll(".reveal")
+                .forEach(element =>
+                    element.classList.add("visible")
+                );
+        }
+
+        // Animated statistics
+
+        if ("IntersectionObserver" in window &&
+            !reduceMotion) {
+
+            const countObserver = new IntersectionObserver(
+                entries => {
+                    entries.forEach(entry => {
+                        if (!entry.isIntersecting) return;
+
+                        const element = entry.target;
+                        const target =
+                            Number(element.dataset.count);
+
+                        const suffix =
+                            element.dataset.suffix || "";
+
+                        const start = performance.now();
+                        const duration = 1200;
+
+                        function animate(now) {
+                            const progress = Math.min(
+                                (now - start) / duration,
+                                1
+                            );
+
+                            element.textContent =
+                                Math.round(target * progress)
+                                + suffix;
+
+                            if (progress < 1) {
+                                requestAnimationFrame(animate);
+                            }
+                        }
+
+                        requestAnimationFrame(animate);
+                        countObserver.unobserve(element);
+                    });
+                }
+            );
+
+            document.querySelectorAll("[data-count]")
+                .forEach(element =>
+                    countObserver.observe(element)
+                );
+        }
+
+        $("currentYear").textContent =
+            new Date().getFullYear();
+
+        loadContent();
+
+    </script>
+
 </body>
 </html>
