@@ -8,7 +8,7 @@
     // =====================================
 
     const API_URL =
-        "PASTE_YOUR_WEB_APP_URL_HERE";
+        "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
 
     const TOKEN_KEY = "sivmor_session_token";
 
