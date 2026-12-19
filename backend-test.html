@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>SIVMOR Backend Test</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: grid;
+            place-items: center;
+            background: #f0f4fa;
+            font-family: Arial, sans-serif;
+            padding: 20px;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 15px;
+            padding: 32px;
+            box-shadow: 0 10px 40px #17387915;
+            text-align: center;
+        }
+
+        h1 {
+            color: #173879;
+            margin-bottom: 6px;
+        }
+
+        p {
+            color: #64748b;
+        }
+
+        button {
+            width: 100%;
+            background: #173879;
+            color: white;
+            padding: 14px;
+            border: 0;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 15px;
+            margin: 15px 0;
+        }
+
+        button:disabled {
+            opacity: .6;
+            cursor: wait;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 7px;
+            background: #eef2f7;
+            overflow-wrap: anywhere;
+            font-size: 14px;
+        }
+
+        .success {
+            background: #e3f7e9;
+            color: #16813e;
+        }
+
+        .error {
+            background: #fde8e8;
+            color: #b91c1c;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="card">
+
+        <h1>SiVMOR</h1>
+
+        <p>Google Sheets Backend Connection</p>
+
+        <button id="testButton"
+                onclick="testBackend()">
+
+            Test Backend Connection
+
+        </button>
+
+        <div class="status"
+             id="status"
+             role="status">
+
+            Ready to test connection
+
+        </div>
+
+    </div>
+
+    <script>
+
+        // Paste your Apps Script Web App URL here
+
+        const API_URL =
+            "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
+
+
+        async function testBackend() {
+
+            const status =
+                document.getElementById("status");
+
+            const button =
+                document.getElementById("testButton");
+
+            button.disabled = true;
+
+            status.className = "status";
+
+            status.textContent =
+                "Connecting to Google Sheets...";
+
+            try {
+
+                if (!API_URL.startsWith("https://")) {
+                    throw new Error(
+                        "Please configure the Web App URL."
+                    );
+                }
+
+                const url = new URL(API_URL);
+
+                url.searchParams.set(
+                    "action", "health"
+                );
+
+                const response = await fetch(
+                    url.toString(),
+                    {
+                        method: "GET",
+                        redirect: "follow",
+                        credentials: "omit"
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "HTTP Error: " + response.status
+                    );
+                }
+
+                const data = await response.json();
+
+                if (data.success !== true) {
+                    throw new Error(
+                        data.message || "Connection failed"
+                    );
+                }
+
+                status.className = "status success";
+
+                status.textContent =
+                    "Connected Successfully! " +
+                    "Backend API Version: " +
+                    data.version;
+
+            } catch (error) {
+
+                status.className = "status error";
+
+                status.textContent =
+                    "Connection Failed: " + error.message;
+
+            } finally {
+
+                button.disabled = false;
+
+            }
+
+        }
+
+    </script>
+
+</body>
+</html>
