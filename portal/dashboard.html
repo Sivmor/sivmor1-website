@@ -3,33 +3,127 @@
 
 <head>
 
-    <meta charset="UTF-8">
+<meta charset="UTF-8">
 
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+<meta name="viewport"
+      content="width=device-width, initial-scale=1.0">
 
-    <meta
-        name="theme-color"
-        content="#173879"
-    >
+<title>SIVMOR GADGETS | Dashboard</title>
 
-    <title>SIVMOR GADGETS | Dashboard</title>
+<link rel="preconnect"
+      href="https://fonts.googleapis.com">
 
-    <link
-        rel="preconnect"
-        href="https://fonts.googleapis.com"
-    >
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet">
 
-    <link
-        href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet"
-    >
+<link rel="stylesheet" href="auth.css">
 
-    <link rel="stylesheet" href="auth.css">
+<script defer src="auth.js"></script>
+<script defer src="admin-upload.js"></script>
 
-    <script defer src="auth.js"></script>
+<style>
+
+.sv-upload-area {
+    border: 2px dashed #b9c8dc;
+    border-radius: 14px;
+    padding: 30px;
+    text-align: center;
+    margin: 20px 0;
+    background: #f8faff;
+}
+
+.sv-upload-area h3 {
+    margin: 0 0 12px;
+    color: #173879;
+}
+
+.sv-upload-area p {
+    color: #758098;
+    font-size: 13px;
+}
+
+.sv-upload-area input {
+    max-width: 100%;
+    font-family: inherit;
+}
+
+.sv-upload-btn {
+    border: none;
+    background: #173879;
+    color: white;
+    border-radius: 8px;
+    padding: 12px 22px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin: 6px;
+}
+
+.sv-upload-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sv-year-input {
+    padding: 10px;
+    width: 110px;
+    border: 1px solid #dce3ef;
+    border-radius: 8px;
+    font-family: inherit;
+    text-align: center;
+}
+
+.sv-import-cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin: 20px 0;
+}
+
+.sv-import-card {
+    background: #f1f5fd;
+    padding: 18px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.sv-import-card strong {
+    display: block;
+    font-size: 28px;
+    color: #173879;
+}
+
+.sv-import-card span {
+    font-size: 12px;
+    color: #65738c;
+}
+
+#sv-import-message {
+    white-space: pre-wrap;
+    font-size: 13px;
+    margin-top: 15px;
+    overflow-wrap: anywhere;
+}
+
+#sv-import-warnings {
+    white-space: pre-wrap;
+    max-height: 240px;
+    overflow-y: auto;
+    font-size: 12px;
+    color: #925e13;
+}
+
+@media (max-width: 600px) {
+    .sv-import-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .sv-upload-area {
+        padding: 20px 10px;
+    }
+}
+
+</style>
 
 </head>
 
@@ -38,118 +132,158 @@
     data-sivmor-page="dashboard"
 >
 
-    <header class="sv-portal-header">
+<header class="sv-portal-header">
 
-        <div class="sv-portal-logo">
-            SiVMOR
-        </div>
+    <div class="sv-portal-logo">
+        SiVMOR
+    </div>
 
-        <button
-            type="button"
-            id="sv-logout"
-            class="sv-logout-button"
-        >
-            Logout
-        </button>
-
-    </header>
-
-
-    <div
-        id="sv-loading"
-        class="sv-loading"
+    <button
+        type="button"
+        id="sv-logout"
+        class="sv-logout-button"
     >
-        Verifying your account...
+        Logout
+    </button>
+
+</header>
+
+<div id="sv-loading" class="sv-loading">
+    Verifying your account...
+</div>
+
+<main
+    id="sv-dashboard"
+    class="sv-dashboard-container"
+    hidden
+>
+
+    <section class="sv-welcome">
+
+        <h2>Welcome to SIVMOR GADGETS</h2>
+
+        <p>
+            User ID:
+            <span id="sv-user"></span>
+        </p>
+
+    </section>
+
+
+    <!-- Profile details are not displayed.
+         IDs retained for existing auth.js. -->
+
+    <div hidden>
+
+        <span id="sv-role"></span>
+
+        <span id="sv-store"></span>
+
+        <span id="sv-manager"></span>
+
     </div>
 
 
-    <main
-        id="sv-dashboard"
-        class="sv-dashboard-container"
+    <!-- ADMIN ONLY SECTION -->
+
+    <section
+        id="sv-admin-section"
+        class="sv-admin-section"
         hidden
     >
 
-        <section class="sv-welcome">
+        <h2>Product Database Management</h2>
 
-            <h2>
-                Welcome to SIVMOR GADGETS
-            </h2>
+        <div class="sv-upload-area">
+
+            <h3>Upload Product Excel</h3>
 
             <p>
-                User ID:
-                <span id="sv-user"></span>
+                Select your original product data file.
             </p>
 
-        </section>
+            <input
+                type="file"
+                id="sv-excel-file"
+                accept=".xlsx"
+                disabled
+            >
 
+            <p>Scheme Year (for dates without a year)</p>
 
-        <section class="sv-profile-card">
+            <input
+                type="number"
+                id="sv-scheme-year"
+                class="sv-year-input"
+                value="2026"
+                min="2000"
+                max="2100"
+            >
 
-            <div>
+            <div style="margin-top:16px">
 
-                <div class="sv-profile-label">
-                    Account Type
+                <button
+                    id="sv-process-file"
+                    class="sv-upload-btn"
+                    disabled
+                >
+                    Process Excel
+                </button>
+
+                <button
+                    id="sv-download-file"
+                    class="sv-upload-btn"
+                    disabled
+                >
+                    Download Converted Excel
+                </button>
+
+            </div>
+
+        </div>
+
+        <div id="sv-import-preview" hidden>
+
+            <div class="sv-import-cards">
+
+                <div class="sv-import-card">
+                    <strong id="sv-model-count">0</strong>
+                    <span>Models</span>
                 </div>
 
-                <div
-                    id="sv-role"
-                    class="sv-profile-value"
-                ></div>
-
-            </div>
-
-            <div>
-
-                <div class="sv-profile-label">
-                    Store Name
+                <div class="sv-import-card">
+                    <strong id="sv-variant-count">0</strong>
+                    <span>Variants</span>
                 </div>
 
-                <div
-                    id="sv-store"
-                    class="sv-profile-value"
-                ></div>
-
-            </div>
-
-            <div>
-
-                <div class="sv-profile-label">
-                    Store Manager
+                <div class="sv-import-card">
+                    <strong id="sv-scheme-count">0</strong>
+                    <span>Schemes</span>
                 </div>
 
-                <div
-                    id="sv-manager"
-                    class="sv-profile-value"
-                ></div>
+                <div class="sv-import-card">
+                    <strong id="sv-finance-count">0</strong>
+                    <span>Finance Plans</span>
+                </div>
 
             </div>
 
-        </section>
+        </div>
 
+        <div
+            id="sv-import-message"
+            role="status"
+        ></div>
 
-        <!-- ADMIN ONLY SECTION -->
+        <div id="sv-import-warnings"></div>
 
-        <section
-            id="sv-admin-section"
-            class="sv-admin-section"
-            hidden
-        >
+    </section>
 
-            <div class="sv-admin-indicator">
-                Admin Access Enabled
-            </div>
+    <!-- Future common product dashboard -->
 
-        </section>
+    <section id="sv-products"></section>
 
-
-        <!--
-            Product dashboard cards,
-            schemes, finance plans and
-            Excel upload system will
-            be added in the next steps.
-        -->
-
-    </main>
+</main>
 
 </body>
 
