@@ -5,138 +5,27 @@
 
 <meta charset="UTF-8">
 
-<meta name="viewport"
-      content="width=device-width, initial-scale=1.0">
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+>
 
 <title>SIVMOR GADGETS | Dashboard</title>
 
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
-      rel="stylesheet">
+<link
+    href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+>
 
 <link rel="stylesheet" href="auth.css">
 
+<link rel="stylesheet" href="products.css">
+
 <script defer src="auth.js"></script>
+
 <script defer src="admin-upload.js"></script>
 
-<style>
-
-.sv-dash-layout {
-    display: flex;
-    align-items: flex-start;
-    gap: 18px;
-    margin-top: 18px;
-}
-
-#sv-products {
-    flex: 1;
-    min-width: 0;
-}
-
-.sv-admin-panel {
-    width: 285px;
-    flex-shrink: 0;
-    background: white;
-    border-radius: 12px;
-    padding: 15px;
-    box-sizing: border-box;
-}
-
-.sv-admin-panel summary {
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    color: #173879;
-}
-
-.sv-admin-panel h4 {
-    font-size: 13px;
-    margin: 16px 0 8px;
-}
-
-.sv-admin-panel input {
-    width: 100%;
-    box-sizing: border-box;
-    font-family: inherit;
-    font-size: 12px;
-    padding: 8px;
-    margin: 6px 0;
-    border: 1px solid #dce3ed;
-    border-radius: 7px;
-}
-
-.sv-admin-btn {
-    width: 100%;
-    font-family: inherit;
-    font-size: 12px;
-    padding: 10px;
-    margin: 4px 0;
-    border: none;
-    border-radius: 7px;
-    cursor: pointer;
-    background: #173879;
-    color: white;
-}
-
-.sv-admin-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-}
-
-.sv-publish-btn {
-    background: #237647;
-}
-
-.sv-clear-btn {
-    color: #b32632;
-    border: 1px solid #f1c5c9;
-    background: #fff1f2;
-}
-
-#sv-db-status,
-#sv-import-preview,
-#sv-import-message,
-#sv-import-warnings {
-    font-size: 12px;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-#sv-import-warnings {
-    max-height: 200px;
-    overflow-y: auto;
-    color: #925e13;
-}
-
-#sv-import-preview {
-    background: #eff4fc;
-    padding: 10px;
-    border-radius: 8px;
-    margin: 10px 0;
-}
-
-.sv-admin-panel hr {
-    border: none;
-    border-top: 1px solid #e6ebf2;
-    margin: 14px 0;
-}
-
-@media (max-width: 768px) {
-
-    .sv-dash-layout {
-        flex-direction: column;
-    }
-
-    .sv-admin-panel {
-        width: 100%;
-    }
-
-    #sv-products {
-        width: 100%;
-    }
-
-}
-
-</style>
+<script defer src="products.js"></script>
 
 </head>
 
@@ -148,24 +37,30 @@
 <header class="sv-portal-header">
 
     <div class="sv-portal-logo">
+
         SiVMOR
+
     </div>
 
     <button
+        type="button"
         id="sv-logout"
         class="sv-logout-button"
-        type="button"
     >
+
         Logout
+
     </button>
 
 </header>
+
 
 <div id="sv-loading" class="sv-loading">
 
     Verifying your account...
 
 </div>
+
 
 <main
     id="sv-dashboard"
@@ -178,30 +73,40 @@
         <h2>Welcome to SIVMOR GADGETS</h2>
 
         <p>
+
             User ID:
+
             <span id="sv-user"></span>
+
         </p>
 
     </section>
 
-    <!-- Required by existing auth.js.
-         Not shown to users. -->
+
+    <!-- Hidden profile details used by auth.js -->
 
     <div hidden>
 
         <span id="sv-role"></span>
+
         <span id="sv-store"></span>
+
         <span id="sv-manager"></span>
 
     </div>
 
+
     <div class="sv-dash-layout">
 
-        <!-- Common product dashboard -->
 
-        <section id="sv-products"></section>
+        <!-- COMMON PRODUCT DASHBOARD -->
 
-        <!-- Small admin-only panel -->
+        <section id="sv-products">
+
+        </section>
+
+
+        <!-- ADMIN ONLY PANEL -->
 
         <aside
             id="sv-admin-section"
@@ -212,16 +117,22 @@
             <details>
 
                 <summary>
+
                     Database Management
+
                 </summary>
+
 
                 <h4>Published Database</h4>
 
                 <div id="sv-db-status">
+
                     Checking...
+
                 </div>
 
                 <hr>
+
 
                 <h4>Upload Excel</h4>
 
@@ -232,10 +143,13 @@
                     disabled
                 >
 
+
                 <div id="sv-year-wrapper" hidden>
 
                     <label for="sv-scheme-year">
+
                         Scheme Year
+
                     </label>
 
                     <input
@@ -247,18 +161,23 @@
 
                 </div>
 
+
                 <button
                     id="sv-process-file"
                     class="sv-admin-btn"
                     disabled
                 >
+
                     Process Excel
+
                 </button>
+
 
                 <div
                     id="sv-import-preview"
                     hidden
                 ></div>
+
 
                 <details
                     id="sv-warning-details"
@@ -266,24 +185,29 @@
                 >
 
                     <summary>
+
                         View Data Warnings
+
                     </summary>
 
-                    <div
-                        id="sv-import-warnings"
-                    ></div>
+                    <div id="sv-import-warnings"></div>
 
                 </details>
+
 
                 <button
                     id="sv-download-file"
                     class="sv-admin-btn"
                     disabled
                 >
+
                     Download Converted Excel
+
                 </button>
 
+
                 <hr>
+
 
                 <input
                     id="sv-admin-key"
@@ -292,21 +216,28 @@
                     autocomplete="off"
                 >
 
+
                 <button
                     id="sv-publish-file"
                     class="sv-admin-btn sv-publish-btn"
                     disabled
                 >
+
                     Confirm & Publish Database
+
                 </button>
+
 
                 <button
                     id="sv-clear-data"
                     class="sv-admin-btn sv-clear-btn"
                     disabled
                 >
+
                     Clear Data
+
                 </button>
+
 
                 <div
                     id="sv-import-message"
@@ -322,4 +253,5 @@
 </main>
 
 </body>
+
 </html>
