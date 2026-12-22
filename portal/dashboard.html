@@ -10,9 +10,6 @@
 
 <title>SIVMOR GADGETS | Dashboard</title>
 
-<link rel="preconnect"
-      href="https://fonts.googleapis.com">
-
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
       rel="stylesheet">
 
@@ -23,104 +20,120 @@
 
 <style>
 
-.sv-upload-area {
-    border: 2px dashed #b9c8dc;
-    border-radius: 14px;
-    padding: 30px;
-    text-align: center;
-    margin: 20px 0;
-    background: #f8faff;
+.sv-dash-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-top: 18px;
 }
 
-.sv-upload-area h3 {
-    margin: 0 0 12px;
+#sv-products {
+    flex: 1;
+    min-width: 0;
+}
+
+.sv-admin-panel {
+    width: 285px;
+    flex-shrink: 0;
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+.sv-admin-panel summary {
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
     color: #173879;
 }
 
-.sv-upload-area p {
-    color: #758098;
+.sv-admin-panel h4 {
     font-size: 13px;
+    margin: 16px 0 8px;
 }
 
-.sv-upload-area input {
-    max-width: 100%;
+.sv-admin-panel input {
+    width: 100%;
+    box-sizing: border-box;
     font-family: inherit;
+    font-size: 12px;
+    padding: 8px;
+    margin: 6px 0;
+    border: 1px solid #dce3ed;
+    border-radius: 7px;
 }
 
-.sv-upload-btn {
+.sv-admin-btn {
+    width: 100%;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 10px;
+    margin: 4px 0;
     border: none;
+    border-radius: 7px;
+    cursor: pointer;
     background: #173879;
     color: white;
-    border-radius: 8px;
-    padding: 12px 22px;
-    font-family: inherit;
-    font-weight: 600;
-    cursor: pointer;
-    margin: 6px;
 }
 
-.sv-upload-btn:disabled {
-    opacity: 0.5;
+.sv-admin-btn:disabled {
+    opacity: 0.45;
     cursor: not-allowed;
 }
 
-.sv-year-input {
-    padding: 10px;
-    width: 110px;
-    border: 1px solid #dce3ef;
-    border-radius: 8px;
-    font-family: inherit;
-    text-align: center;
+.sv-publish-btn {
+    background: #237647;
 }
 
-.sv-import-cards {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin: 20px 0;
+.sv-clear-btn {
+    color: #b32632;
+    border: 1px solid #f1c5c9;
+    background: #fff1f2;
 }
 
-.sv-import-card {
-    background: #f1f5fd;
-    padding: 18px;
-    border-radius: 10px;
-    text-align: center;
-}
-
-.sv-import-card strong {
-    display: block;
-    font-size: 28px;
-    color: #173879;
-}
-
-.sv-import-card span {
+#sv-db-status,
+#sv-import-preview,
+#sv-import-message,
+#sv-import-warnings {
     font-size: 12px;
-    color: #65738c;
-}
-
-#sv-import-message {
     white-space: pre-wrap;
-    font-size: 13px;
-    margin-top: 15px;
     overflow-wrap: anywhere;
 }
 
 #sv-import-warnings {
-    white-space: pre-wrap;
-    max-height: 240px;
+    max-height: 200px;
     overflow-y: auto;
-    font-size: 12px;
     color: #925e13;
 }
 
-@media (max-width: 600px) {
-    .sv-import-cards {
-        grid-template-columns: repeat(2, 1fr);
+#sv-import-preview {
+    background: #eff4fc;
+    padding: 10px;
+    border-radius: 8px;
+    margin: 10px 0;
+}
+
+.sv-admin-panel hr {
+    border: none;
+    border-top: 1px solid #e6ebf2;
+    margin: 14px 0;
+}
+
+@media (max-width: 768px) {
+
+    .sv-dash-layout {
+        flex-direction: column;
     }
 
-    .sv-upload-area {
-        padding: 20px 10px;
+    .sv-admin-panel {
+        width: 100%;
     }
+
+    #sv-products {
+        width: 100%;
+    }
+
 }
 
 </style>
@@ -139,9 +152,9 @@
     </div>
 
     <button
-        type="button"
         id="sv-logout"
         class="sv-logout-button"
+        type="button"
     >
         Logout
     </button>
@@ -149,7 +162,9 @@
 </header>
 
 <div id="sv-loading" class="sv-loading">
+
     Verifying your account...
+
 </div>
 
 <main
@@ -169,122 +184,142 @@
 
     </section>
 
-
-    <!-- Profile details are not displayed.
-         IDs retained for existing auth.js. -->
+    <!-- Required by existing auth.js.
+         Not shown to users. -->
 
     <div hidden>
 
         <span id="sv-role"></span>
-
         <span id="sv-store"></span>
-
         <span id="sv-manager"></span>
 
     </div>
 
+    <div class="sv-dash-layout">
 
-    <!-- ADMIN ONLY SECTION -->
+        <!-- Common product dashboard -->
 
-    <section
-        id="sv-admin-section"
-        class="sv-admin-section"
-        hidden
-    >
+        <section id="sv-products"></section>
 
-        <h2>Product Database Management</h2>
+        <!-- Small admin-only panel -->
 
-        <div class="sv-upload-area">
+        <aside
+            id="sv-admin-section"
+            class="sv-admin-panel"
+            hidden
+        >
 
-            <h3>Upload Product Excel</h3>
+            <details>
 
-            <p>
-                Select your original product data file.
-            </p>
+                <summary>
+                    Database Management
+                </summary>
 
-            <input
-                type="file"
-                id="sv-excel-file"
-                accept=".xlsx"
-                disabled
-            >
+                <h4>Published Database</h4>
 
-            <p>Scheme Year (for dates without a year)</p>
+                <div id="sv-db-status">
+                    Checking...
+                </div>
 
-            <input
-                type="number"
-                id="sv-scheme-year"
-                class="sv-year-input"
-                value="2026"
-                min="2000"
-                max="2100"
-            >
+                <hr>
 
-            <div style="margin-top:16px">
+                <h4>Upload Excel</h4>
+
+                <input
+                    type="file"
+                    id="sv-excel-file"
+                    accept=".xlsx"
+                    disabled
+                >
+
+                <div id="sv-year-wrapper" hidden>
+
+                    <label for="sv-scheme-year">
+                        Scheme Year
+                    </label>
+
+                    <input
+                        id="sv-scheme-year"
+                        type="number"
+                        min="2000"
+                        max="2100"
+                    >
+
+                </div>
 
                 <button
                     id="sv-process-file"
-                    class="sv-upload-btn"
+                    class="sv-admin-btn"
                     disabled
                 >
                     Process Excel
                 </button>
 
+                <div
+                    id="sv-import-preview"
+                    hidden
+                ></div>
+
+                <details
+                    id="sv-warning-details"
+                    hidden
+                >
+
+                    <summary>
+                        View Data Warnings
+                    </summary>
+
+                    <div
+                        id="sv-import-warnings"
+                    ></div>
+
+                </details>
+
                 <button
                     id="sv-download-file"
-                    class="sv-upload-btn"
+                    class="sv-admin-btn"
                     disabled
                 >
                     Download Converted Excel
                 </button>
 
-            </div>
+                <hr>
 
-        </div>
+                <input
+                    id="sv-admin-key"
+                    type="password"
+                    placeholder="Admin Security Key"
+                    autocomplete="off"
+                >
 
-        <div id="sv-import-preview" hidden>
+                <button
+                    id="sv-publish-file"
+                    class="sv-admin-btn sv-publish-btn"
+                    disabled
+                >
+                    Confirm & Publish Database
+                </button>
 
-            <div class="sv-import-cards">
+                <button
+                    id="sv-clear-data"
+                    class="sv-admin-btn sv-clear-btn"
+                    disabled
+                >
+                    Clear Data
+                </button>
 
-                <div class="sv-import-card">
-                    <strong id="sv-model-count">0</strong>
-                    <span>Models</span>
-                </div>
+                <div
+                    id="sv-import-message"
+                    role="status"
+                ></div>
 
-                <div class="sv-import-card">
-                    <strong id="sv-variant-count">0</strong>
-                    <span>Variants</span>
-                </div>
+            </details>
 
-                <div class="sv-import-card">
-                    <strong id="sv-scheme-count">0</strong>
-                    <span>Schemes</span>
-                </div>
+        </aside>
 
-                <div class="sv-import-card">
-                    <strong id="sv-finance-count">0</strong>
-                    <span>Finance Plans</span>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div
-            id="sv-import-message"
-            role="status"
-        ></div>
-
-        <div id="sv-import-warnings"></div>
-
-    </section>
-
-    <!-- Future common product dashboard -->
-
-    <section id="sv-products"></section>
+    </div>
 
 </main>
 
 </body>
-
 </html>
