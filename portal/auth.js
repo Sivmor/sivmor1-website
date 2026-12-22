@@ -3,19 +3,28 @@
   "use strict";
 
 
-  // ============================
-  // CONFIGURATION
-  // ============================
+  /* ===================================
+     CONFIGURATION
+  =================================== */
 
   const API_URL =
     "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
 
-  const TOKEN_KEY = "sivmor_session_token";
+  const TOKEN_KEY =
+    "sivmor_session_token";
 
-  const EXPIRY_KEY = "sivmor_session_expiry";
+  const EXPIRY_KEY =
+    "sivmor_session_expiry";
 
+  const BOOT_KEY =
+    "sivmor_initial_dashboard_v3";
 
-  const SCRIPT_URL = document.currentScript.src;
+  const BOOT_TTL = 20000;
+
+  const VERIFY_INTERVAL = 30000;
+
+  const SCRIPT_URL =
+    document.currentScript.src;
 
   const DASHBOARD_URL = new URL(
     "dashboard.html",
@@ -30,12 +39,39 @@
 
   let logoutTimer = null;
 
+  let loggingOut = false;
 
-  // ============================
-  // API CONNECTION
-  // ============================
+  let dashboardStarted = false;
 
-  async function api(data) {
+  let verificationBusy = false;
+
+  let lastVerifiedAt = 0;
+
+  let initialCatalog = null;
+
+  let initialCatalogToken = "";
+
+
+  const $ = id =>
+    document.getElementById(id);
+
+
+  const ROLE_NAMES = {
+
+    ADMIN: "Admin",
+
+    FRANCHISE: "Franchise",
+
+    OWN: "Own"
+
+  };
+
+
+  /* ===================================
+     API CONNECTION
+  =================================== */
+
+  async function api(data, timeoutMs = 15000) {
 
     if (!API_URL.startsWith(
       "https://script.google.com/"
@@ -47,12 +83,19 @@
 
     }
 
-    const controller = new AbortController();
+
+    const controller =
+      new AbortController();
+
 
     const timeout = setTimeout(
+
       () => controller.abort(),
-      15000
+
+      timeoutMs
+
     );
+
 
     try {
 
@@ -70,6 +113,7 @@
 
       });
 
+
       if (!response.ok) {
 
         throw new Error(
@@ -78,7 +122,20 @@
 
       }
 
+
       return await response.json();
+
+    } catch (error) {
+
+      if (error.name === "AbortError") {
+
+        throw new Error(
+          "Server is taking longer than expected. Please try again."
+        );
+
+      }
+
+      throw error;
 
     } finally {
 
@@ -89,88 +146,449 @@
   }
 
 
-  // ============================
-  // SESSION MANAGEMENT
-  // ============================
+  /* ===================================
+     SESSION STORAGE
+  =================================== */
 
   function getToken() {
 
-    return sessionStorage.getItem(TOKEN_KEY);
+    return sessionStorage.getItem(
+      TOKEN_KEY
+    );
+
+  }
+
+
+  function getExpiry() {
+
+    return Number(
+
+      sessionStorage.getItem(
+        EXPIRY_KEY
+      )
+
+    );
+
+  }
+
+
+  function validStoredSession() {
+
+    const token = getToken();
+
+    const expiry = getExpiry();
+
+
+    return Boolean(
+
+      token &&
+
+      /^[a-f0-9]{64}$/i.test(token) &&
+
+      Number.isFinite(expiry) &&
+
+      expiry > Date.now()
+
+    );
+
+  }
+
+
+  function validProfile(user) {
+
+    return Boolean(
+
+      user &&
+
+      Object.prototype.hasOwnProperty.call(
+
+        ROLE_NAMES,
+
+        user.role
+
+      ) &&
+
+      typeof user.maskedId === "string"
+
+    );
+
+  }
+
+
+  /* ===================================
+     SAFE CATALOG DATA
+
+     Store only names, categories,
+     variants, status and stock.
+     No NLC or password is stored.
+  =================================== */
+
+  function sanitizeCatalog(catalog) {
+
+    if (
+
+      !catalog ||
+
+      catalog.success !== true ||
+
+      !Array.isArray(catalog.models)
+
+    ) {
+
+      return null;
+
+    }
+
+
+    return {
+
+      success: true,
+
+      version: String(
+        catalog.version || ""
+      ),
+
+      models: catalog.models.map(model => ({
+
+        id: String(
+          model.id || ""
+        ),
+
+        brand: String(
+          model.brand || ""
+        ),
+
+        name: String(
+          model.name || ""
+        ),
+
+        category: String(
+          model.category || ""
+        ),
+
+        variants: Array.isArray(model.variants)
+
+          ? model.variants.map(variant => ({
+
+              id: String(
+                variant.id || ""
+              ),
+
+              label: String(
+                variant.label || ""
+              ),
+
+              segment: String(
+                variant.segment || ""
+              ),
+
+              stock: String(
+                variant.stock || ""
+              ),
+
+              status: String(
+                variant.status || ""
+              )
+
+            }))
+
+          : []
+
+      }))
+
+    };
 
   }
 
 
   function saveSession(data) {
 
-    sessionStorage.setItem(
-      TOKEN_KEY,
-      data.token
-    );
+    if (
+
+      !data ||
+
+      !/^[a-f0-9]{64}$/i.test(
+        data.token || ""
+      ) ||
+
+      !Number.isFinite(
+        Number(data.expiresAt)
+      ) ||
+
+      Number(data.expiresAt) <= Date.now() ||
+
+      !validProfile(data.user)
+
+    ) {
+
+      throw new Error(
+        "Invalid server session."
+      );
+
+    }
+
 
     sessionStorage.setItem(
-      EXPIRY_KEY,
-      String(data.expiresAt)
+
+      TOKEN_KEY,
+
+      data.token
+
     );
+
+
+    sessionStorage.setItem(
+
+      EXPIRY_KEY,
+
+      String(data.expiresAt)
+
+    );
+
+
+    // One-time login response.
+    // Used immediately on entering dashboard.
+
+    try {
+
+      sessionStorage.setItem(
+
+        BOOT_KEY,
+
+        JSON.stringify({
+
+          token: data.token,
+
+          expiresAt: Number(
+            data.expiresAt
+          ),
+
+          receivedAt: Date.now(),
+
+          user: {
+
+            maskedId:
+              data.user.maskedId,
+
+            role:
+              data.user.role,
+
+            storeName:
+              data.user.storeName || "",
+
+            manager:
+              data.user.manager || ""
+
+          },
+
+          catalog:
+            sanitizeCatalog(data.catalog)
+
+        })
+
+      );
+
+    } catch (error) {
+
+      // If storage is full, dashboard
+      // will securely fetch bootstrap again.
+
+      sessionStorage.removeItem(
+        BOOT_KEY
+      );
+
+    }
 
   }
 
 
   function clearSession() {
 
-    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(
+      TOKEN_KEY
+    );
 
-    sessionStorage.removeItem(EXPIRY_KEY);
+    sessionStorage.removeItem(
+      EXPIRY_KEY
+    );
+
+    sessionStorage.removeItem(
+      BOOT_KEY
+    );
+
+
+    initialCatalog = null;
+
+    initialCatalogToken = "";
+
+    dashboardStarted = false;
+
+    lastVerifiedAt = 0;
+
 
     clearTimeout(logoutTimer);
 
   }
 
 
-  async function logout() {
+  /* ===================================
+     CONSUME INITIAL LOGIN RESPONSE
 
-    const token = getToken();
+     One-time use.
+     Expires after 20 seconds.
+  =================================== */
 
-    clearSession();
+  function consumeLoginBootstrap() {
 
-    if (token) {
+    const raw = sessionStorage.getItem(
+      BOOT_KEY
+    );
 
-      try {
 
-        await api({
+    // Prevent repeated use after navigation.
 
-          action: "logout",
+    sessionStorage.removeItem(
+      BOOT_KEY
+    );
 
-          token: token
 
-        });
+    if (!raw) return null;
 
-      } catch (error) {
 
-        // Local session is already cleared.
+    try {
+
+      const data = JSON.parse(raw);
+
+      const age =
+        Date.now() - Number(data.receivedAt);
+
+
+      if (
+
+        !validStoredSession() ||
+
+        data.token !== getToken() ||
+
+        Number(data.expiresAt) !== getExpiry() ||
+
+        !Number.isFinite(age) ||
+
+        age < 0 ||
+
+        age > BOOT_TTL ||
+
+        !validProfile(data.user)
+
+      ) {
+
+        return null;
 
       }
 
-    }
 
-    window.location.replace(HOME_URL);
+      return {
+
+        success: true,
+
+        expiresAt: data.expiresAt,
+
+        user: data.user,
+
+        catalog:
+          sanitizeCatalog(data.catalog)
+
+      };
+
+    } catch (error) {
+
+      return null;
+
+    }
 
   }
 
+
+  /* ===================================
+     SHARE INITIAL CATALOG WITH products.js
+  =================================== */
+
+  function setInitialCatalog(catalog) {
+
+    initialCatalog =
+      sanitizeCatalog(catalog);
+
+    initialCatalogToken =
+      getToken() || "";
+
+  }
+
+
+  window.SVAuth = Object.freeze({
+
+    takeInitialCatalog() {
+
+      if (
+
+        !validStoredSession() ||
+
+        initialCatalogToken !== getToken()
+
+      ) {
+
+        initialCatalog = null;
+
+        initialCatalogToken = "";
+
+        return null;
+
+      }
+
+
+      const catalog = initialCatalog;
+
+
+      // One-time consumption only.
+
+      initialCatalog = null;
+
+      initialCatalogToken = "";
+
+
+      return catalog;
+
+    }
+
+  });
+
+
+  /* ===================================
+     AUTO LOGOUT
+  =================================== */
 
   function startAutoLogout(expiresAt) {
 
     clearTimeout(logoutTimer);
 
+
     const remaining =
+
       Number(expiresAt) - Date.now();
 
-    if (remaining <= 0) {
+
+    if (
+
+      !Number.isFinite(remaining) ||
+
+      remaining <= 0
+
+    ) {
 
       logout();
 
       return;
 
     }
+
 
     logoutTimer = setTimeout(
 
@@ -183,33 +601,134 @@
   }
 
 
-  // ============================
-  // HOME PAGE LOGIN INTERFACE
-  // ============================
+  async function logout() {
+
+    if (loggingOut) return;
+
+
+    loggingOut = true;
+
+    const token = getToken();
+
+
+    clearSession();
+
+
+    const dashboard = $("sv-dashboard");
+
+    const loading = $("sv-loading");
+
+
+    if (dashboard) {
+
+      dashboard.hidden = true;
+
+    }
+
+
+    if (loading) {
+
+      loading.hidden = false;
+
+      loading.textContent =
+        "Signing out...";
+
+    }
+
+
+    try {
+
+      if (token) {
+
+        await api({
+
+          action: "logout",
+
+          token: token
+
+        });
+
+      }
+
+    } catch (error) {
+
+      // Local session is already cleared.
+      // Server session has a fixed expiry.
+
+    } finally {
+
+      window.location.replace(
+        HOME_URL
+      );
+
+    }
+
+  }
+
+
+  function expireSession() {
+
+    clearSession();
+
+    window.location.replace(
+      HOME_URL
+    );
+
+  }
+
+
+  /* ===================================
+     HOME PAGE LOGIN
+  =================================== */
 
   function createLogin() {
 
+    if (
+
+      getToken() &&
+
+      !validStoredSession()
+
+    ) {
+
+      clearSession();
+
+    }
+
+
     const loginButton =
+
       document.createElement("button");
 
-    loginButton.id = "sv-login-trigger";
 
-    loginButton.className = "sv-login-trigger";
+    loginButton.id =
+      "sv-login-trigger";
 
-    loginButton.textContent = getToken()
-      ? "My Account"
-      : "Login";
+    loginButton.className =
+      "sv-login-trigger";
 
-    loginButton.type = "button";
+    loginButton.textContent =
+      validStoredSession()
 
-    document.body.appendChild(loginButton);
+        ? "My Account"
+
+        : "Login";
+
+    loginButton.type =
+      "button";
 
 
-    const modal = document.createElement(
-      "dialog"
+    document.body.appendChild(
+      loginButton
     );
 
-    modal.className = "sv-login-modal";
+
+    const modal =
+      document.createElement("dialog");
+
+    modal.className =
+      "sv-login-modal";
+
 
     modal.innerHTML = `
 
@@ -260,6 +779,7 @@
           <div
             id="sv-login-message"
             role="status"
+            aria-live="polite"
           ></div>
 
           <button
@@ -276,65 +796,129 @@
 
     `;
 
+
     document.body.appendChild(modal);
 
 
+    const form =
+      modal.querySelector("#sv-login-form");
+
+    const idInput =
+      modal.querySelector("#sv-user-id");
+
+    const passwordInput =
+      modal.querySelector("#sv-password");
+
+    const message =
+      modal.querySelector("#sv-login-message");
+
+    const submit =
+      modal.querySelector("#sv-submit-login");
+
+
+    let submitting = false;
+
+
     loginButton.addEventListener(
+
       "click",
 
-      async function () {
+      function () {
 
-        if (getToken()) {
+        // No extra session API request
+        // before opening dashboard.
 
-          try {
+        if (validStoredSession()) {
 
-            const result = await api({
+          window.location.href =
+            DASHBOARD_URL;
 
-              action: "session",
-
-              token: getToken()
-
-            });
-
-            if (result.success) {
-
-              window.location.href =
-                DASHBOARD_URL;
-
-              return;
-
-            }
-
-          } catch (error) {
-
-            // Login can be attempted again.
-
-          }
-
-          clearSession();
-
-          loginButton.textContent = "Login";
+          return;
 
         }
 
+
+        clearSession();
+
+        loginButton.textContent = "Login";
+
+        message.textContent = "";
+
+        message.className = "";
+
+
         modal.showModal();
+
+      }
+
+    );
+
+
+    modal.querySelector(
+
+      ".sv-close-login"
+
+    ).addEventListener("click", () => {
+
+      if (!submitting) {
+
+        modal.close();
+
+      }
+
+    });
+
+
+    modal.addEventListener(
+      "cancel",
+      event => {
+
+        if (submitting) {
+
+          event.preventDefault();
+
+        }
 
       }
     );
 
 
-    modal.querySelector(
-      ".sv-close-login"
-    ).addEventListener("click", function () {
+    modal.addEventListener(
+      "close",
+      () => {
 
-      modal.close();
+        passwordInput.value = "";
 
-    });
+        passwordInput.type = "password";
+
+        passwordInput.dispatchEvent(
+          new Event("input", {bubbles: true})
+        );
+
+        const eye =
+          modal.querySelector(".svx-eye");
+
+        if (eye) {
+
+          eye.classList.remove(
+            "svx-eye-visible"
+          );
+
+          eye.setAttribute(
+            "aria-label", "Show password"
+          );
+
+          eye.setAttribute(
+            "aria-pressed", "false"
+          );
+
+        }
+
+      }
+    );
 
 
-    modal.querySelector(
-      "#sv-login-form"
-    ).addEventListener(
+    form.addEventListener(
 
       "submit",
 
@@ -342,25 +926,34 @@
 
         event.preventDefault();
 
-        const id = modal.querySelector(
-          "#sv-user-id"
-        ).value.trim();
 
-        const password = modal.querySelector(
-          "#sv-password"
-        ).value;
+        if (submitting) return;
 
-        const message = modal.querySelector(
-          "#sv-login-message"
-        );
 
-        const submit = modal.querySelector(
-          "#sv-submit-login"
-        );
+        const id = idInput.value.trim();
+
+        const password = passwordInput.value;
+
+
+        if (!id || !password) {
+
+          message.textContent =
+            "Enter user ID and password.";
+
+          message.className =
+            "sv-error";
+
+          return;
+
+        }
+
+
+        submitting = true;
 
         submit.disabled = true;
 
-        submit.textContent = "Verifying...";
+        submit.textContent =
+          "Signing in...";
 
         message.textContent = "";
 
@@ -369,15 +962,20 @@
 
         try {
 
+          // One combined login request.
+
           const result = await api({
 
             action: "login",
 
             id: id,
 
-            password: password
+            password: password,
 
-          });
+            includeCatalog: "1"
+
+          }, 35000);
+
 
           if (!result.success) {
 
@@ -385,32 +983,52 @@
               result.message ||
               "Wrong credentials.";
 
-            message.className = "sv-error";
+            message.className =
+              "sv-error";
 
             return;
 
           }
 
+
           saveSession(result);
 
-          location.href = DASHBOARD_URL;
+
+          submit.textContent =
+            "Opening dashboard...";
+
+
+          window.location.href =
+            DASHBOARD_URL;
+
 
         } catch (error) {
 
           message.textContent =
+            error.message ||
             "Unable to connect. Try again.";
 
-          message.className = "sv-error";
+          message.className =
+            "sv-error";
+
 
         } finally {
 
-          modal.querySelector(
-            "#sv-password"
-          ).value = "";
+          passwordInput.value = "";
+
+          passwordInput.type = "password";
+
+          submitting = false;
 
           submit.disabled = false;
 
           submit.textContent = "Login";
+
+          passwordInput.dispatchEvent(
+            new Event("input", {
+              bubbles: true
+            })
+          );
 
         }
 
@@ -419,127 +1037,322 @@
     );
 
 
-    const expiry = Number(
-      sessionStorage.getItem(EXPIRY_KEY)
-    );
+    if (validStoredSession()) {
 
-    if (getToken() && expiry) {
-
-      if (Date.now() >= expiry) {
-
-        clearSession();
-
-        loginButton.textContent = "Login";
-
-      } else {
-
-        startAutoLogout(expiry);
-
-      }
+      startAutoLogout(
+        getExpiry()
+      );
 
     }
 
   }
 
 
-  // ============================
-  // LOAD DASHBOARD
-  // ============================
+  /* ===================================
+     DASHBOARD DISPLAY
+  =================================== */
+
+  function setText(id, value) {
+
+    const element = $(id);
+
+    const next = String(value || "");
+
+
+    // Avoid unnecessary DOM changes.
+
+    if (
+
+      element &&
+
+      element.textContent !== next
+
+    ) {
+
+      element.textContent = next;
+
+    }
+
+  }
+
+
+  function applyDashboard(result) {
+
+    if (
+
+      !validProfile(result.user) ||
+
+      !Number.isFinite(
+        Number(result.expiresAt)
+      ) ||
+
+      Number(result.expiresAt) <= Date.now()
+
+    ) {
+
+      expireSession();
+
+      return false;
+
+    }
+
+
+    const user = result.user;
+
+
+    sessionStorage.setItem(
+
+      EXPIRY_KEY,
+
+      String(result.expiresAt)
+
+    );
+
+
+    setText(
+
+      "sv-role",
+
+      ROLE_NAMES[user.role]
+
+    );
+
+
+    setText(
+
+      "sv-user",
+
+      user.maskedId
+
+    );
+
+
+    setText(
+
+      "sv-store",
+
+      user.storeName || "Head Office"
+
+    );
+
+
+    setText(
+
+      "sv-manager",
+
+      user.manager || "—"
+
+    );
+
+
+    const admin =
+      $("sv-admin-section");
+
+
+    if (admin) {
+
+      admin.hidden =
+        user.role !== "ADMIN";
+
+    }
+
+
+    dashboardStarted = true;
+
+
+    const dashboard =
+      $("sv-dashboard");
+
+    const loading =
+      $("sv-loading");
+
+
+    if (dashboard) {
+
+      dashboard.hidden = false;
+
+    }
+
+
+    if (loading) {
+
+      loading.hidden = true;
+
+    }
+
+
+    startAutoLogout(
+      result.expiresAt
+    );
+
+
+    return true;
+
+  }
+
+
+  /* ===================================
+     INITIAL DASHBOARD LOAD
+  =================================== */
 
   async function loadDashboard() {
 
-    const token = getToken();
+    if (verificationBusy) return;
 
-    if (!token) {
 
-      location.replace(HOME_URL);
+    if (!validStoredSession()) {
+
+      expireSession();
 
       return;
 
     }
 
+
+    verificationBusy = true;
+
+
+    const activeToken =
+      getToken();
+
+
     try {
 
-      const result = await api({
+      // First login: reuse the verified
+      // response returned by login API.
 
-        action: "session",
+      const saved =
+        consumeLoginBootstrap();
 
-        token: token
 
-      });
+      if (saved) {
 
-      if (!result.success) {
+        setInitialCatalog(
+          saved.catalog
+        );
 
-        clearSession();
+        lastVerifiedAt =
+          Date.now();
 
-        location.replace(HOME_URL);
+
+        applyDashboard(saved);
+
 
         return;
 
       }
 
-      const user = result.user;
+
+      // Manual refresh or direct dashboard link:
+      // one combined session + catalog request.
+
+      const result = await api({
+
+        action: "bootstrap",
+
+        token: activeToken
+
+      }, 35000);
 
 
-      const roleNames = {
+      if (getToken() !== activeToken) {
 
-        ADMIN: "Admin",
+        return;
 
-        FRANCHISE: "Franchise",
-
-        OWN: "Own"
-
-      };
+      }
 
 
-      document.getElementById(
-        "sv-role"
-      ).textContent = roleNames[user.role];
+      if (!result.success) {
 
-      document.getElementById(
-        "sv-user"
-      ).textContent = user.maskedId;
+        if (
+          result.code === "SESSION_EXPIRED"
+        ) {
 
-      document.getElementById(
-        "sv-store"
-      ).textContent =
-        user.storeName || "Head Office";
+          expireSession();
 
-      document.getElementById(
-        "sv-manager"
-      ).textContent =
-        user.manager || "—";
+          return;
 
+        }
 
-      document.getElementById(
-        "sv-admin-section"
-      ).hidden = user.role !== "ADMIN";
+        throw new Error(
+          result.message ||
+          "Unable to verify session."
+        );
+
+      }
 
 
-      document.getElementById(
-        "sv-dashboard"
-      ).hidden = false;
+      setInitialCatalog(
+        result.catalog
+      );
 
-      document.getElementById(
-        "sv-loading"
-      ).hidden = true;
+      lastVerifiedAt =
+        Date.now();
 
 
-      startAutoLogout(result.expiresAt);
+      applyDashboard(result);
+
 
     } catch (error) {
 
-      document.getElementById(
-        "sv-dashboard"
-      ).hidden = true;
-
-      const loading = document.getElementById(
-        "sv-loading"
+      showVerificationError(
+        error.message
       );
+
+    } finally {
+
+      verificationBusy = false;
+
+    }
+
+  }
+
+
+  /* ===================================
+     SECURITY RECHECK
+  =================================== */
+
+  function showVerificationError(message) {
+
+    dashboardStarted = false;
+
+    initialCatalog = null;
+
+    initialCatalogToken = "";
+
+
+    const dashboard =
+      $("sv-dashboard");
+
+    const admin =
+      $("sv-admin-section");
+
+    const loading =
+      $("sv-loading");
+
+
+    if (dashboard) {
+
+      dashboard.hidden = true;
+
+    }
+
+
+    if (admin) {
+
+      admin.hidden = true;
+
+    }
+
+
+    if (loading) {
 
       loading.hidden = false;
 
       loading.textContent =
+
+        message ||
+
         "Unable to verify session. Please refresh.";
 
     }
@@ -547,37 +1360,200 @@
   }
 
 
-  // ============================
-  // INITIALIZE
-  // ============================
+  async function verifyCurrentSession(
+    force = false
+  ) {
+
+    if (loggingOut) return;
+
+
+    if (!validStoredSession()) {
+
+      expireSession();
+
+      return;
+
+    }
+
+
+    if (verificationBusy) return;
+
+
+    if (!dashboardStarted) {
+
+      await loadDashboard();
+
+      return;
+
+    }
+
+
+    if (
+
+      !force &&
+
+      Date.now() - lastVerifiedAt <
+        VERIFY_INTERVAL
+
+    ) {
+
+      return;
+
+    }
+
+
+    verificationBusy = true;
+
+
+    const activeToken =
+      getToken();
+
+
+    try {
+
+      const result = await api({
+
+        action: "session",
+
+        token: activeToken
+
+      });
+
+
+      if (getToken() !== activeToken) {
+
+        return;
+
+      }
+
+
+      if (!result.success) {
+
+        if (
+          result.code === "SESSION_EXPIRED"
+        ) {
+
+          expireSession();
+
+          return;
+
+        }
+
+
+        throw new Error(
+          result.message ||
+          "Unable to verify session."
+        );
+
+      }
+
+
+      lastVerifiedAt =
+        Date.now();
+
+
+      // Same role and same store values
+      // will not trigger unnecessary DOM changes.
+
+      applyDashboard(result);
+
+
+    } catch (error) {
+
+      // Hide protected dashboard if
+      // verification fails.
+
+      showVerificationError(
+        "Unable to verify session. Retrying..."
+      );
+
+    } finally {
+
+      verificationBusy = false;
+
+    }
+
+  }
+
+
+  /* ===================================
+     INITIALIZE
+  =================================== */
 
   function initialize() {
 
     if (
+
       document.body.dataset.sivmorPage ===
+
       "dashboard"
+
     ) {
 
-      document.getElementById(
-        "sv-logout"
-      ).addEventListener("click", logout);
+      const logoutButton =
+        $("sv-logout");
+
+
+      if (logoutButton) {
+
+        logoutButton.addEventListener(
+          "click", logout
+        );
+
+      }
+
 
       loadDashboard();
 
-      // Refresh role and store permissions.
 
-      setInterval(loadDashboard, 30000);
+      // Existing 30-second permission recheck.
 
-      window.addEventListener(
-        "pageshow",
-        function (event) {
+      setInterval(() => {
 
-          if (event.persisted) {
-            loadDashboard();
+        if (!document.hidden) {
+
+          verifyCurrentSession();
+
+        }
+
+      }, VERIFY_INTERVAL);
+
+
+      // Verify when returning to dashboard.
+
+      document.addEventListener(
+
+        "visibilitychange",
+
+        () => {
+
+          if (!document.hidden) {
+
+            verifyCurrentSession();
+
           }
 
         }
+
       );
+
+
+      window.addEventListener(
+
+        "pageshow",
+
+        event => {
+
+          if (event.persisted) {
+
+            verifyCurrentSession(true);
+
+          }
+
+        }
+
+      );
+
 
     } else {
 
@@ -591,8 +1567,13 @@
   if (document.readyState === "loading") {
 
     document.addEventListener(
+
       "DOMContentLoaded",
-      initialize
+
+      initialize,
+
+      {once: true}
+
     );
 
   } else {
