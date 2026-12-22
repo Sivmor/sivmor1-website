@@ -4,9 +4,16 @@
   const API_URL =
     "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
 
-  const BASE = new URL(".", document.currentScript.src);
+  const BASE = new URL(
+    ".", document.currentScript.src
+  );
+
+  const TOKEN_KEY = "sivmor_session_token";
+  const EXPIRY_KEY = "sivmor_session_expiry";
+  const REPORT_TTL = 20000;
 
   const css = document.createElement("link");
+
   css.rel = "stylesheet";
   css.href = new URL(
     "portal-tools.css", BASE
@@ -19,10 +26,13 @@
   const norm = value =>
     String(value ?? "").trim().toUpperCase();
 
-  const make = (tag, name, text) => {
+  const token = () =>
+    sessionStorage.getItem(TOKEN_KEY) || "";
+
+  const make = (tag, className, text) => {
     const el = document.createElement(tag);
 
-    if (name) el.className = name;
+    if (className) el.className = className;
 
     if (text !== undefined) {
       el.textContent = String(text);
@@ -31,30 +41,110 @@
     return el;
   };
 
-  const button = (text, className = "svx-btn") => {
-    const el = make("button", className, text);
+  const btn = (text, cls = "svx-btn") => {
+    const el = make("button", cls, text);
     el.type = "button";
     return el;
   };
 
+  let currentToken = token();
+  let catalogReady = false;
+  let catalogVersion = "";
+  let cachedBrands = [];
+  let catalogGeneration = 0;
+
+  const reportCache = new Map();
   const vendorPromises = new Map();
 
-  /* ==============================
-     AUTHORIZED API
-  ============================== */
+  /* =============================
+     SESSION AND CATALOG CACHE
+  ============================= */
 
-  async function api(operation, values = {}) {
-    const token = sessionStorage.getItem(
-      "sivmor_session_token"
+  function sessionValid(expectedToken) {
+    if (!expectedToken || token() !== expectedToken) {
+      return false;
+    }
+
+    let expiry = Number(
+      sessionStorage.getItem(EXPIRY_KEY)
     );
 
-    if (!token) {
+    if (expiry > 0 && expiry < 1e12) {
+      expiry *= 1000;
+    }
+
+    return !expiry || Date.now() < expiry;
+  }
+
+  function syncSession() {
+    const next = token();
+
+    if (next !== currentToken) {
+      currentToken = next;
+      catalogGeneration++;
+
+      cachedBrands = [];
+      catalogReady = false;
+      catalogVersion = "";
+
+      reportCache.clear();
+    }
+  }
+
+  window.addEventListener(
+    "sv:catalog-loading",
+    () => {
+      syncSession();
+
+      catalogGeneration++;
+      catalogReady = false;
+      cachedBrands = [];
+
+      reportCache.clear();
+
+      updateDownloadButton();
+    }
+  );
+
+  window.addEventListener(
+    "sv:catalog-ready",
+    event => {
+      syncSession();
+
+      if (!currentToken) return;
+
+      catalogVersion = String(
+        event.detail.version || ""
+      );
+
+      cachedBrands = [
+        ...new Set(
+          (event.detail.brands || [])
+            .map(norm)
+            .filter(Boolean)
+        )
+      ].sort();
+
+      catalogReady = true;
+
+      updateDownloadButton();
+    }
+  );
+
+  /* =============================
+     API
+  ============================= */
+
+  async function api(operation, values = {}) {
+    const activeToken = token();
+
+    if (!sessionValid(activeToken)) {
       throw new Error("Please login again.");
     }
 
     const controller = new AbortController();
 
-    const timeout = setTimeout(
+    const timer = setTimeout(
       () => controller.abort(),
       60000
     );
@@ -65,8 +155,8 @@
 
         body: new URLSearchParams({
           action: "getCatalog",
-          operation: operation,
-          token: token,
+          operation,
+          token: activeToken,
           ...values
         }),
 
@@ -75,7 +165,7 @@
       });
 
       if (!response.ok) {
-        throw new Error("Unable to connect to server.");
+        throw new Error("Server connection failed.");
       }
 
       const data = await response.json();
@@ -86,71 +176,76 @@
         );
       }
 
+      if (!sessionValid(activeToken)) {
+        throw new Error("Session expired.");
+      }
+
       return data;
 
-    } catch (err) {
-      if (err.name === "AbortError") {
+    } catch (error) {
+
+      if (error.name === "AbortError") {
         throw new Error(
-          "Request timed out. Check the current status before trying again."
+          "Request timed out. Please try again."
         );
       }
 
-      throw err;
+      throw error;
 
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timer);
     }
   }
 
-  /* ==============================
+  /* =============================
      DIALOG
-  ============================== */
+  ============================= */
 
   function openDialog(title) {
     const dialog = make("dialog", "svx-dialog");
 
-    const heading = make("div", "svx-dialog-header");
+    const header = make(
+      "div", "svx-dialog-header"
+    );
 
-    const label = make("h3", "", title);
+    const close = btn("×", "svx-close");
 
-    const close = button("×", "svx-close");
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute(
+      "aria-label", "Close"
+    );
 
-    heading.append(label, close);
+    header.append(
+      make("h3", "", title),
+      close
+    );
 
-    const content = make("div", "svx-dialog-content");
+    const content = make(
+      "div", "svx-dialog-content"
+    );
 
-    const status = make("div", "svx-dialog-status");
-    status.setAttribute("aria-live", "polite");
+    const status = make(
+      "div", "svx-dialog-status"
+    );
 
-    dialog.append(heading, content, status);
+    status.setAttribute(
+      "aria-live", "polite"
+    );
 
     const urls = [];
 
-    close.addEventListener("click", () => {
-      dialog.close();
-    });
+    dialog.append(header, content, status);
 
-    dialog.addEventListener("click", e => {
-      if (e.target === dialog) {
-        const rect = dialog.getBoundingClientRect();
-
-        if (
-          e.clientX < rect.left ||
-          e.clientX > rect.right ||
-          e.clientY < rect.top ||
-          e.clientY > rect.bottom
-        ) dialog.close();
-      }
-    });
+    close.onclick = () => dialog.close();
 
     dialog.addEventListener("close", () => {
-      urls.forEach(url => URL.revokeObjectURL(url));
+      urls.forEach(
+        url => URL.revokeObjectURL(url)
+      );
+
       dialog.remove();
     });
 
     document.body.append(dialog);
-
     dialog.showModal();
 
     return {
@@ -158,46 +253,55 @@
       content,
       urls,
 
-      message(text, error = false) {
+      message(text = "", error = false) {
         status.textContent = text;
-        status.classList.toggle("svx-error", error);
+
+        status.classList.toggle(
+          "svx-error", error
+        );
       }
     };
   }
 
-  /* ==============================
-     DELETE OLD BACKUPS
-  ============================== */
+  /* =============================
+     ADMIN BACKUPS
+  ============================= */
 
   async function openBackupManager() {
-    const panel = openDialog("Delete Old Backups");
+    const panel = openDialog(
+      "Delete Old Backups"
+    );
 
     const info = make(
       "div",
       "svx-backup-info",
-      "Checking available backups..."
+      "Checking backups..."
     );
 
     const warning = make(
       "p",
       "svx-danger-note",
-      "Old backups will be permanently deleted. Active product data and login accounts will remain protected."
+      "Old backup tabs will be permanently deleted. Active database and login accounts will be protected."
     );
 
     const label = make(
-      "label", "svx-label", "Admin Passkey"
+      "label",
+      "svx-label",
+      "Admin Passkey"
     );
 
-    const input = make("input", "svx-input");
+    const input = make(
+      "input", "svx-input"
+    );
 
-    input.id = "svx-backup-key";
     input.type = "password";
+    input.id = "svx-backup-key";
     input.autocomplete = "new-password";
     input.placeholder = "Enter admin passkey";
 
     label.htmlFor = input.id;
 
-    const remove = button(
+    const remove = btn(
       "Delete All Old Backups",
       "svx-btn svx-danger-btn"
     );
@@ -205,21 +309,19 @@
     remove.disabled = true;
 
     panel.content.append(
-      info,
-      warning,
-      label,
-      input,
-      remove
+      info, warning, label, input, remove
     );
 
-    try {
+    async function loadStatus() {
       const data = await api("backupStatus");
 
       if (!panel.dialog.open) return;
 
       info.textContent =
-        data.backupCount + " backup version(s), " +
-        data.tabCount + " old sheet tab(s)";
+        data.backupCount +
+        " backup version(s), " +
+        data.tabCount +
+        " old sheet tab(s)";
 
       if (data.skippedCount) {
         info.textContent +=
@@ -228,68 +330,58 @@
       }
 
       remove.disabled = data.tabCount === 0;
-
-    } catch (err) {
-      panel.message(err.message, true);
     }
 
-    remove.addEventListener("click", async () => {
+    loadStatus().catch(err => {
+      panel.message(err.message, true);
+    });
+
+    remove.onclick = async () => {
       if (!input.value) {
-        panel.message("Enter your admin passkey.", true);
-        input.focus();
+        panel.message(
+          "Enter admin passkey.", true
+        );
         return;
       }
 
-      const confirmed = confirm(
-        "Permanently delete every recognized old backup?\n\n" +
-        "This action cannot be undone."
-      );
+      if (!confirm(
+        "Permanently delete recognized old backup tabs?"
+      )) return;
 
-      if (!confirmed) return;
+      const key = input.value;
 
-      remove.disabled = true;
+      input.value = "";
       input.disabled = true;
+      remove.disabled = true;
 
       panel.message("Deleting old backups...");
 
-      const key = input.value;
-      input.value = "";
-
       try {
         const data = await api("deleteBackups", {
-          writeKey: key,
-          confirm: "DELETE_BACKUPS"
+          confirm: "DELETE_BACKUPS",
+          writeKey: key
         });
 
-        if (!panel.dialog.open) return;
+        panel.message(data.message);
 
-        info.textContent = data.message;
-
-        panel.message(
-          "Backup deletion complete. Active database protected."
-        );
-
-        const status = await api("backupStatus");
-
-        remove.disabled = status.tabCount === 0;
+        await loadStatus();
 
       } catch (err) {
         panel.message(err.message, true);
-
         remove.disabled = false;
 
       } finally {
         input.disabled = false;
       }
-    });
+    };
   }
 
-  /* ==============================
+  /* =============================
      LIBRARY LOADING
-  ============================== */
+  ============================= */
 
-  function loadVendor(file, available) {
-    if (available()) {
+  function loadVendor(file, ready) {
+    if (ready()) {
       return Promise.resolve();
     }
 
@@ -305,9 +397,10 @@
       ).href;
 
       script.onload = () => {
-        if (available()) resolve();
+        if (ready()) resolve();
+
         else reject(
-          new Error("Library could not initialize: " + file)
+          new Error("Unable to initialize " + file)
         );
       };
 
@@ -315,14 +408,15 @@
         script.remove();
 
         reject(
-          new Error("Missing library: portal/vendor/" + file)
+          new Error("Missing library: " + file)
         );
       };
 
       document.head.appendChild(script);
-    }).catch(err => {
+
+    }).catch(error => {
       vendorPromises.delete(file);
-      throw err;
+      throw error;
     });
 
     vendorPromises.set(file, promise);
@@ -330,22 +424,158 @@
     return promise;
   }
 
-  /* ==============================
-     SCHEME REPORT VALIDATION
-  ============================== */
+  /* =============================
+     BRAND THEMES
+  ============================= */
+
+  function brandTheme(brand) {
+    const themes = {
+      SAMSUNG: {
+        main: "#1428A0",
+        pale: "#EDF1FF",
+        ink: "#FFFFFF"
+      },
+
+      VIVO: {
+        main: "#415FFF",
+        pale: "#EEF1FF",
+        ink: "#FFFFFF"
+      },
+
+      OPPO: {
+        main: "#00834F",
+        pale: "#EAF7EF",
+        ink: "#FFFFFF"
+      },
+
+      REALME: {
+        main: "#FFCE00",
+        pale: "#FFF9DE",
+        ink: "#202020"
+      },
+
+      MI: {
+        main: "#F26716",
+        pale: "#FFF1E8",
+        ink: "#FFFFFF"
+      },
+
+      XIAOMI: {
+        main: "#F26716",
+        pale: "#FFF1E8",
+        ink: "#FFFFFF"
+      },
+
+      REDMI: {
+        main: "#E63F25",
+        pale: "#FFF0EC",
+        ink: "#FFFFFF"
+      },
+
+      APPLE: {
+        main: "#25252A",
+        pale: "#F1F2F4",
+        ink: "#FFFFFF"
+      },
+
+      IPHONE: {
+        main: "#25252A",
+        pale: "#F1F2F4",
+        ink: "#FFFFFF"
+      },
+
+      MOTOROLA: {
+        main: "#172A40",
+        pale: "#EEF3F7",
+        ink: "#FFFFFF"
+      },
+
+      GOOGLE: {
+        main: "#3367D6",
+        pale: "#EEF4FF",
+        ink: "#FFFFFF"
+      },
+
+      "GOOGLE PIXEL": {
+        main: "#3367D6",
+        pale: "#EEF4FF",
+        ink: "#FFFFFF"
+      },
+
+      PIXEL: {
+        main: "#3367D6",
+        pale: "#EEF4FF",
+        ink: "#FFFFFF"
+      },
+
+      TECNO: {
+        main: "#1761BB",
+        pale: "#EFF5FF",
+        ink: "#FFFFFF"
+      },
+
+      LAVA: {
+        main: "#CC2034",
+        pale: "#FFF0F2",
+        ink: "#FFFFFF"
+      },
+
+      POCO: {
+        main: "#FFD500",
+        pale: "#FFF9D9",
+        ink: "#202020"
+      },
+
+      ONEPLUS: {
+        main: "#E11D35",
+        pale: "#FFF0F2",
+        ink: "#FFFFFF"
+      },
+
+      NOTHING: {
+        main: "#222222",
+        pale: "#F3F3F3",
+        ink: "#FFFFFF"
+      },
+
+      IQOO: {
+        main: "#F0B900",
+        pale: "#FFF8DD",
+        ink: "#202020"
+      },
+
+      HONOR: {
+        main: "#2459A9",
+        pale: "#EEF4FC",
+        ink: "#FFFFFF"
+      }
+    };
+
+    return themes[norm(brand)] || {
+      main: "#354F70",
+      pale: "#F1F4F8",
+      ink: "#FFFFFF"
+    };
+  }
+
+  /* =============================
+     REPORT SECURITY VALIDATION
+  ============================= */
 
   function validateReport(report) {
-    if (!report ||
-        report.title !== "Scheme Letter" ||
-        !Array.isArray(report.tables) ||
-        !/^XXXXXX\d{4}$/.test(report.userId)) {
+
+    if (
+      !report ||
+      report.title !== "Scheme Letter" ||
+      !Array.isArray(report.tables) ||
+      !/^XXXXXX\d{4}$/.test(report.userId)
+    ) {
       throw new Error("Invalid scheme report.");
     }
 
-    // Never export forbidden pricing fields or branding.
     if (/NLC|SIVMOR/i.test(JSON.stringify(report))) {
       throw new Error(
-        "Report contains restricted information. Download blocked."
+        "Restricted information detected. Download blocked."
       );
     }
 
@@ -371,39 +601,199 @@
     ]);
 
     report.tables.forEach(table => {
-      if (!Array.isArray(table.headers) ||
-          !Array.isArray(table.rows) ||
-          !table.headers.every(h => allowed.has(h)) ||
-          !table.rows.every(
-            row => Array.isArray(row) &&
-              row.length === table.headers.length
-          )) {
-        throw new Error("Report columns failed validation.");
+
+      if (
+        !Array.isArray(table.headers) ||
+        !Array.isArray(table.rows) ||
+        !table.headers.every(
+          h => allowed.has(h)
+        ) ||
+        !table.rows.every(
+          row => Array.isArray(row) &&
+            row.length === table.headers.length
+        )
+      ) {
+        throw new Error(
+          "Unexpected report columns."
+        );
       }
 
       if (
         norm(report.brand) !== "SAMSUNG" &&
-        table.headers.some(h =>
-          ["DP", "Upgrade", "Upgrade Validity"].includes(h)
+        table.headers.some(
+          h => [
+            "DP",
+            "Upgrade",
+            "Upgrade Validity"
+          ].includes(h)
         )
       ) {
-        throw new Error("Unexpected brand-specific columns.");
+        throw new Error(
+          "Invalid brand-specific columns."
+        );
       }
     });
 
     return report;
   }
 
-  function fileName(report) {
-    return "Scheme_Letter_" +
-      report.brand.replace(/[^a-z0-9_-]/gi, "_");
+  /* =============================
+     FAST REPORT PREFETCH
+  ============================= */
+
+  function serverEpoch(text) {
+
+    const match = String(text).match(
+      /(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4}),?\s+(\d{1,2}):(\d{2}):(\d{2})\s*([AP]M)/i
+    );
+
+    if (!match) return Date.now();
+
+    const months = [
+      "JAN", "FEB", "MAR", "APR",
+      "MAY", "JUN", "JUL", "AUG",
+      "SEP", "OCT", "NOV", "DEC"
+    ];
+
+    let hour = Number(match[4]) % 12;
+
+    if (norm(match[7]) === "PM") hour += 12;
+
+    const month = months.indexOf(
+      norm(match[2])
+    );
+
+    if (month < 0) return Date.now();
+
+    return Date.UTC(
+      Number(match[3]),
+      month,
+      Number(match[1]),
+      hour,
+      Number(match[5]),
+      Number(match[6])
+    ) - 19800000;
   }
 
-  /* ==============================
-     EXCEL DOWNLOAD
-  ============================== */
+  function getReport(brand) {
+    syncSession();
+
+    const activeToken = token();
+    const generation = catalogGeneration;
+
+    if (!sessionValid(activeToken)) {
+      return Promise.reject(
+        new Error("Please login again.")
+      );
+    }
+
+    const key =
+      catalogVersion + "|" + norm(brand);
+
+    const cached = reportCache.get(key);
+
+    if (
+      cached &&
+      cached.token === activeToken &&
+      (
+        cached.pending ||
+        Date.now() < cached.expires
+      )
+    ) {
+      return cached.promise;
+    }
+
+    const entry = {
+      token: activeToken,
+      pending: true,
+      expires: 0,
+      promise: null
+    };
+
+    reportCache.set(key, entry);
+
+    entry.promise = api("schemeLetter", {
+      brand: brand
+    }).then(data => {
+
+      if (
+        !sessionValid(activeToken) ||
+        generation !== catalogGeneration
+      ) {
+        throw new Error(
+          "Catalog or session changed. Please try again."
+        );
+      }
+
+      const report = validateReport(data.report);
+
+      entry.pending = false;
+      entry.expires = Date.now() + REPORT_TTL;
+
+      return {
+        report,
+        token: activeToken,
+        epoch: serverEpoch(report.downloadedAt),
+        receivedAt: performance.now()
+      };
+
+    }).catch(error => {
+
+      if (reportCache.get(key) === entry) {
+        reportCache.delete(key);
+      }
+
+      throw error;
+    });
+
+    return entry.promise;
+  }
+
+  function prepareDownload(record) {
+
+    if (!sessionValid(record.token)) {
+      throw new Error("Session expired.");
+    }
+
+    const estimatedTime = new Date(
+      record.epoch +
+      performance.now() -
+      record.receivedAt
+    );
+
+    const timestamp = new Intl.DateTimeFormat(
+      "en-GB",
+      {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: true,
+        timeZone: "Asia/Kolkata"
+      }
+    ).format(estimatedTime);
+
+    return {
+      ...record.report,
+      downloadedAt: timestamp + " IST"
+    };
+  }
+
+  function fileName(report) {
+    return "Scheme_Letter_" +
+      report.brand.replace(
+        /[^a-z0-9_-]/gi, "_"
+      );
+  }
+
+  /* =============================
+     EXCEL - EXISTING FORMAT
+  ============================= */
 
   async function downloadExcel(report) {
+
     await loadVendor(
       "xlsx.full.min.js",
       () => Boolean(window.XLSX)
@@ -414,6 +804,7 @@
     const workbook = XLSX.utils.book_new();
 
     report.tables.forEach(table => {
+
       const data = [
         ["Scheme Letter"],
         [report.brand],
@@ -426,18 +817,23 @@
 
       const sheet = XLSX.utils.aoa_to_sheet(data);
 
-      sheet["!cols"] = table.headers.map(header => ({
-        wch: /Validity/.test(header)
-          ? 33
-          : header === "Model Name"
-            ? 28
-            : 20
-      }));
+      sheet["!cols"] = table.headers.map(
+        header => ({
+          wch: /Validity/.test(header)
+            ? 33
+            : header === "Model Name"
+              ? 28
+              : 20
+        })
+      );
 
       sheet["!merges"] = [0, 1, 2, 3]
         .map(row => ({
           s: {r: row, c: 0},
-          e: {r: row, c: table.headers.length - 1}
+          e: {
+            r: row,
+            c: table.headers.length - 1
+          }
         }));
 
       sheet["!autofilter"] = {
@@ -469,259 +865,287 @@
     );
   }
 
-  /* ==============================
-     PDF + IMAGE LAYOUT
-  ============================== */
+  /* =============================
+     SHARED PDF / IMAGE LAYOUT
+  ============================= */
 
-  function wrapText(ctx, value, width) {
+  const WIDTH = 1600;
+  const HEIGHT = 1131;
+  const MARGIN = 36;
+  const BOTTOM = 1080;
+  const LINE_HEIGHT = 23;
+
+  const measureCanvas =
+    document.createElement("canvas");
+
+  const measure =
+    measureCanvas.getContext("2d");
+
+  function wrap(text, width, size = 18, bold = false) {
+
+    measure.font =
+      (bold ? "bold " : "") +
+      size + "px Arial";
+
     const result = [];
 
-    String(value ?? "").split("\n").forEach(text => {
-      if (!text) {
-        result.push("");
-        return;
-      }
+    String(text ?? "").split("\n")
+      .forEach(paragraph => {
 
-      let line = "";
+        if (!paragraph) {
+          result.push("");
+          return;
+        }
 
-      for (const char of text) {
-        const next = line + char;
+        let line = "";
 
-        if (ctx.measureText(next).width > width && line) {
-          const space = line.lastIndexOf(" ");
+        for (const c of paragraph) {
+          const next = line + c;
 
-          if (space > 0) {
-            result.push(line.slice(0, space));
+          if (
+            measure.measureText(next).width > width &&
+            line
+          ) {
 
-            line = line.slice(space + 1) + char;
+            const space = line.lastIndexOf(" ");
+
+            if (space > 0) {
+              result.push(line.slice(0, space));
+              line = line.slice(space + 1) + c;
+
+            } else {
+              result.push(line);
+              line = c;
+            }
 
           } else {
-            result.push(line);
-            line = char;
+            line = next;
           }
-
-        } else {
-          line = next;
         }
-      }
 
-      if (line) result.push(line);
-    });
+        if (line) result.push(line);
+      });
 
     return result.length ? result : [""];
   }
 
-  function cellText(header, value) {
-    if (value === "" || value == null) return "";
+  function reportCell(header, value) {
+
+    if (value === "" || value == null) {
+      return "";
+    }
 
     if (
       ["MOP", "DP"].includes(header) &&
       typeof value === "number"
     ) {
-      return "Rs. " + value.toLocaleString("en-IN");
+      return "Rs. " +
+        value.toLocaleString("en-IN");
     }
 
     return String(value);
   }
 
-  function* reportPages(report) {
+  function* createPages(report) {
 
-    const WIDTH = 1600;
-    const HEIGHT = 1131;
-    const MARGIN = 40;
-    const BOTTOM = HEIGHT - 55;
-    const LINE = 24;
+    const theme = brandTheme(report.brand);
 
     let pageNo = 0;
 
     for (const table of report.tables) {
 
-      const weights = table.headers.map(header => {
-        if (header === "Model Name") return 1.45;
-        if (header === "Variant") return 0.9;
-        if (header === "MOP" || header === "DP") return 0.85;
-        if (header.includes("Validity")) return 1.4;
-        return 1;
+      const weights = table.headers.map(h => {
+        if (h === "Model Name") return 1.5;
+        if (h === "Variant") return 0.9;
+        if (h === "MOP" || h === "DP") return 0.85;
+        if (h.includes("Validity")) return 1.4;
+        return 1.05;
       });
 
-      const sum = weights.reduce(
+      const weightSum = weights.reduce(
         (a, b) => a + b, 0
       );
 
       const widths = weights.map(
-        value => (WIDTH - MARGIN * 2) * value / sum
+        w => (WIDTH - MARGIN * 2) * w / weightSum
       );
 
-      let canvas;
-      let ctx;
+      let ops;
       let y;
       let bodyStart;
       let rowNo = 0;
 
+      function rect(
+        x, y, w, h, fill,
+        stroke = ""
+      ) {
+        ops.push({
+          type: "rect",
+          x, y, w, h, fill, stroke
+        });
+      }
+
+      function text(
+        value,
+        x, y,
+        size = 18,
+        color = "#263448",
+        bold = false,
+        align = "left"
+      ) {
+
+        ops.push({
+          type: "text",
+          value: String(value ?? ""),
+          x, y, size, color, bold, align
+        });
+      }
+
       function newPage() {
-        canvas = document.createElement("canvas");
 
-        canvas.width = WIDTH;
-        canvas.height = HEIGHT;
+        ops = [];
 
-        ctx = canvas.getContext("2d");
-
-        ctx.fillStyle = "#ffffff";
-
-        ctx.fillRect(
-          0, 0, WIDTH, HEIGHT
+        rect(
+          0, 0, WIDTH, HEIGHT,
+          "#FFFFFF"
         );
 
-        ctx.textBaseline = "top";
+        // Header at the absolute top of every page.
+        rect(
+          0, 0, WIDTH, 100,
+          theme.main
+        );
 
-        ctx.textAlign = "center";
-
-        ctx.fillStyle = "#192d4e";
-
-        ctx.font = "bold 36px Arial";
-
-        ctx.fillText(
+        text(
           "Scheme Letter",
-          WIDTH / 2,
-          24
+          WIDTH / 2, 14,
+          36, theme.ink, true,
+          "center"
         );
 
-        ctx.font = "bold 26px Arial";
-
-        ctx.fillText(
+        text(
           report.brand,
-          WIDTH / 2,
-          68
+          WIDTH / 2, 58,
+          25, theme.ink, true,
+          "center"
         );
 
-        ctx.textAlign = "left";
+        rect(
+          0, 100, WIDTH, 40,
+          theme.pale
+        );
 
-        ctx.font = "18px Arial";
-
-        ctx.fillText(
+        text(
           "Downloaded: " + report.downloadedAt,
-          MARGIN,
-          106
+          MARGIN, 111, 17
         );
 
-        ctx.textAlign = "right";
-
-        ctx.fillText(
+        text(
           "User ID: " + report.userId,
           WIDTH - MARGIN,
-          106
+          111, 17,
+          "#263448", true, "right"
         );
 
-        ctx.textAlign = "left";
+        y = 153;
 
-        y = 144;
+        if (table.name === "Finance Schemes") {
 
-        if (table.name !== "Scheme Letter") {
-          ctx.font = "bold 22px Arial";
-
-          ctx.fillText(
-            table.name,
-            MARGIN,
-            y
+          text(
+            "Finance Schemes",
+            MARGIN, y,
+            22, "#263448", true
           );
 
-          y += 35;
+          y += 34;
         }
 
-        ctx.font = "bold 18px Arial";
-
-        const headerLines = table.headers.map(
+        const headings = table.headers.map(
           (header, i) =>
-            wrapText(
-              ctx, header, widths[i] - 16
+            wrap(
+              header,
+              widths[i] - 18,
+              18,
+              true
             )
         );
 
-        const headerHeight =
-          Math.max(
-            ...headerLines.map(lines => lines.length)
-          ) * LINE + 18;
+        const h = Math.max(
+          ...headings.map(lines => lines.length)
+        ) * LINE_HEIGHT + 18;
 
         let x = MARGIN;
 
-        headerLines.forEach((lines, i) => {
-          ctx.fillStyle = "#203d69";
+        headings.forEach((lines, i) => {
 
-          ctx.fillRect(
-            x, y, widths[i], headerHeight
+          rect(
+            x, y, widths[i], h,
+            theme.main,
+            "#FFFFFF"
           );
-
-          ctx.strokeStyle = "#d5dfea";
-
-          ctx.strokeRect(
-            x, y, widths[i], headerHeight
-          );
-
-          ctx.fillStyle = "#ffffff";
 
           lines.forEach((line, j) => {
-            ctx.fillText(
+            text(
               line,
               x + 8,
-              y + 9 + j * LINE
+              y + 9 + j * LINE_HEIGHT,
+              18,
+              theme.ink,
+              true
             );
           });
 
           x += widths[i];
         });
 
-        y += headerHeight;
+        y += h;
         bodyStart = y;
-
-        ctx.font = "18px Arial";
       }
 
       function finishPage() {
+
         pageNo++;
 
-        ctx.fillStyle = "#53657d";
-
-        ctx.font = "16px Arial";
-
-        ctx.textAlign = "center";
-
-        ctx.fillText(
+        text(
           "Page " + pageNo,
           WIDTH / 2,
-          HEIGHT - 32
+          HEIGHT - 32,
+          15,
+          "#657389",
+          false,
+          "center"
         );
 
-        ctx.textAlign = "left";
-
-        return canvas;
+        return ops;
       }
 
-      function drawRow(lines, length) {
-        const height = length * LINE + 16;
+      function drawRow(lines, count) {
+
+        const height =
+          count * LINE_HEIGHT + 16;
+
+        const color = rowNo % 2 === 0
+          ? "#FFFFFF"
+          : theme.pale;
 
         let x = MARGIN;
 
         lines.forEach((cell, i) => {
-          ctx.fillStyle =
-            rowNo % 2 === 0 ? "#ffffff" : "#f2f5f9";
 
-          ctx.fillRect(
-            x, y, widths[i], height
+          rect(
+            x, y,
+            widths[i], height,
+            color,
+            "#CDD6E1"
           );
-
-          ctx.strokeStyle = "#cdd6e0";
-
-          ctx.strokeRect(
-            x, y, widths[i], height
-          );
-
-          ctx.fillStyle = "#172b48";
 
           cell.forEach((line, j) => {
-            ctx.fillText(
+
+            text(
               line,
               x + 8,
-              y + 8 + j * LINE
+              y + 8 + j * LINE_HEIGHT,
+              18
             );
           });
 
@@ -737,10 +1161,12 @@
 
         const lines = row.map(
           (value, i) =>
-            wrapText(
-              ctx,
-              cellText(table.headers[i], value),
-              widths[i] - 16
+            wrap(
+              reportCell(
+                table.headers[i],
+                value
+              ),
+              widths[i] - 18
             )
         );
 
@@ -748,11 +1174,12 @@
           ...lines.map(cell => cell.length)
         );
 
-        const rowHeight = count * LINE + 16;
+        const height =
+          count * LINE_HEIGHT + 16;
 
         if (
-          y + rowHeight > BOTTOM &&
-          rowHeight <= BOTTOM - bodyStart &&
+          y + height > BOTTOM &&
+          height <= BOTTOM - bodyStart &&
           y > bodyStart
         ) {
           yield finishPage();
@@ -764,7 +1191,7 @@
         while (offset < count) {
 
           const available = Math.floor(
-            (BOTTOM - y - 16) / LINE
+            (BOTTOM - y - 16) / LINE_HEIGHT
           );
 
           if (available < 1) {
@@ -779,7 +1206,10 @@
           );
 
           const chunk = lines.map(
-            cell => cell.slice(offset, offset + take)
+            cell => cell.slice(
+              offset,
+              offset + take
+            )
           );
 
           if (offset && !chunk[0].length) {
@@ -803,17 +1233,175 @@
     }
   }
 
-  /* ==============================
-     PDF DOWNLOAD
-  ============================== */
+  /* =============================
+     RENDER IMAGE
+  ============================= */
 
-  async function downloadPDF(report, panel) {
+  function drawCanvas(ops) {
+
+    const canvas =
+      document.createElement("canvas");
+
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+
+    const ctx = canvas.getContext("2d");
+    ctx.textBaseline = "top";
+
+    ops.forEach(op => {
+
+      if (op.type === "rect") {
+
+        ctx.fillStyle = op.fill;
+
+        ctx.fillRect(
+          op.x, op.y, op.w, op.h
+        );
+
+        if (op.stroke) {
+          ctx.strokeStyle = op.stroke;
+
+          ctx.strokeRect(
+            op.x, op.y, op.w, op.h
+          );
+        }
+
+      } else {
+
+        ctx.font =
+          (op.bold ? "bold " : "") +
+          op.size + "px Arial";
+
+        ctx.fillStyle = op.color;
+        ctx.textAlign = op.align;
+
+        ctx.fillText(
+          op.value,
+          op.x, op.y
+        );
+      }
+    });
+
+    return canvas;
+  }
+
+  /* =============================
+     FAST VECTOR PDF
+  ============================= */
+
+  function rgb(hex) {
+
+    const value = hex.replace("#", "");
+
+    return [
+      parseInt(value.slice(0, 2), 16),
+      parseInt(value.slice(2, 4), 16),
+      parseInt(value.slice(4, 6), 16)
+    ];
+  }
+
+  function paintPDFPage(doc, ops) {
+
+    const sx = 297 / WIDTH;
+    const sy = 210 / HEIGHT;
+
+    // For characters outside standard PDF fonts,
+    // use the Unicode-compatible canvas renderer.
+    const needsUnicode = ops.some(
+      op => op.type === "text" &&
+        /[^\x20-\x7E]/.test(op.value)
+    );
+
+    if (needsUnicode) {
+
+      const canvas = drawCanvas(ops);
+
+      doc.addImage(
+        canvas.toDataURL(
+          "image/jpeg", 0.94
+        ),
+        "JPEG",
+        0, 0, 297, 210
+      );
+
+      canvas.width = 1;
+      canvas.height = 1;
+
+      return;
+    }
+
+    doc.setLineWidth(0.15);
+
+    ops.forEach(op => {
+
+      if (op.type === "rect") {
+
+        doc.setFillColor(...rgb(op.fill));
+
+        if (op.stroke) {
+
+          doc.setDrawColor(
+            ...rgb(op.stroke)
+          );
+
+          doc.rect(
+            op.x * sx,
+            op.y * sy,
+            op.w * sx,
+            op.h * sy,
+            "FD"
+          );
+
+        } else {
+
+          doc.rect(
+            op.x * sx,
+            op.y * sy,
+            op.w * sx,
+            op.h * sy,
+            "F"
+          );
+        }
+
+      } else {
+
+        doc.setFont(
+          "helvetica",
+          op.bold ? "bold" : "normal"
+        );
+
+        doc.setFontSize(
+          op.size * sx * 72 / 25.4
+        );
+
+        doc.setTextColor(
+          ...rgb(op.color)
+        );
+
+        doc.text(
+          op.value,
+          op.x * sx,
+          (op.y + op.size * 0.84) * sy,
+          {
+            align: op.align
+          }
+        );
+      }
+    });
+  }
+
+  async function downloadPDF(
+    report,
+    panel,
+    expectedToken
+  ) {
+
     await loadVendor(
       "jspdf.umd.min.js",
       () => Boolean(window.jspdf?.jsPDF)
     );
 
-    const { jsPDF } = window.jspdf;
+    const {jsPDF} = window.jspdf;
 
     const doc = new jsPDF({
       orientation: "landscape",
@@ -830,65 +1418,76 @@
 
     let page = 0;
 
-    for (const canvas of reportPages(report)) {
-      if (!panel.dialog.open) return;
+    for (const ops of createPages(report)) {
+
+      if (
+        !panel.dialog.open ||
+        !sessionValid(expectedToken)
+      ) return;
 
       if (page) doc.addPage();
 
-      doc.addImage(
-        canvas.toDataURL("image/jpeg", 0.92),
-        "JPEG",
-        0,
-        0,
-        297,
-        210
-      );
-
-      canvas.width = 1;
-      canvas.height = 1;
+      paintPDFPage(doc, ops);
 
       page++;
 
-      panel.message(
-        "Generating PDF page " + page + "..."
-      );
-
+      // Give the browser time to remain responsive.
       await new Promise(resolve =>
         setTimeout(resolve, 0)
       );
     }
 
-    if (panel.dialog.open) {
+    if (
+      panel.dialog.open &&
+      sessionValid(expectedToken)
+    ) {
+
       doc.save(
         fileName(report) + ".pdf"
       );
     }
   }
 
-  /* ==============================
-     IMAGE DOWNLOAD
-  ============================== */
+  /* =============================
+     PNG IMAGES
+  ============================= */
 
-  async function downloadImages(report, panel, output) {
+  async function downloadImages(
+    report,
+    panel,
+    output,
+    expectedToken
+  ) {
+
     output.replaceChildren();
 
     let page = 0;
 
-    for (const canvas of reportPages(report)) {
-      if (!panel.dialog.open) return;
+    for (const ops of createPages(report)) {
 
-      const blob = await new Promise(resolve =>
-        canvas.toBlob(resolve, "image/png")
+      if (
+        !panel.dialog.open ||
+        !sessionValid(expectedToken)
+      ) return;
+
+      const canvas = drawCanvas(ops);
+
+      const blob = await new Promise(
+        resolve => canvas.toBlob(
+          resolve, "image/png"
+        )
       );
 
       canvas.width = 1;
       canvas.height = 1;
 
       if (!blob) {
-        throw new Error("Image generation failed.");
+        throw new Error(
+          "Image generation failed."
+        );
       }
 
-      if (!panel.dialog.open) return;
+      if (!sessionValid(expectedToken)) return;
 
       page++;
 
@@ -910,10 +1509,6 @@
 
       output.append(link);
 
-      panel.message(
-        "Generating image page " + page + "..."
-      );
-
       await new Promise(resolve =>
         setTimeout(resolve, 0)
       );
@@ -926,312 +1521,374 @@
     panel.message(
       page === 1
         ? "Image ready."
-        : page + " images ready. Download the required pages."
+        : page + " image pages ready."
     );
   }
 
-  /* ==============================
-     SCHEME LETTER DOWNLOAD DIALOG
-  ============================== */
+  /* =============================
+     INSTANT DOWNLOAD DIALOG
+  ============================= */
 
-  async function openSchemeDownload() {
+  function openSchemeDownload() {
+
+    syncSession();
+
+    if (
+      !catalogReady ||
+      !sessionValid(currentToken)
+    ) return;
+
     const panel = openDialog(
       "Download Scheme Letter"
     );
 
     const label = make(
-      "label",
-      "svx-label",
-      "Select Brand"
+      "label", "svx-label", "Select Brand"
     );
 
     label.htmlFor = "svx-report-brand";
 
-    const select = make("select", "svx-input");
+    const select = make(
+      "select", "svx-input"
+    );
+
     select.id = "svx-report-brand";
 
     select.append(
-      new Option("Loading brands...", "")
+      new Option("Select Brand", "")
     );
 
-    select.disabled = true;
-
-    const formatLabel = make(
-      "div",
-      "svx-label",
-      "Select Download Format"
-    );
-
-    const formats = make(
-      "div",
-      "svx-format-buttons"
-    );
-
-    const pdf = button("PDF");
-    const excel = button("Excel");
-    const image = button("Image");
-
-    const all = [pdf, excel, image];
-
-    all.forEach(b => {
-      b.disabled = true;
-      formats.append(b);
+    // NO API request for the brand list.
+    cachedBrands.forEach(brand => {
+      select.append(
+        new Option(brand, brand)
+      );
     });
 
-    const output = make("div", "svx-download-links");
+    const formats = make(
+      "div", "svx-format-buttons"
+    );
+
+    const pdf = btn("PDF");
+    const excel = btn("Excel");
+    const image = btn("Image");
+
+    const controls = [pdf, excel, image];
+
+    formats.append(...controls);
+
+    const output = make(
+      "div", "svx-download-links"
+    );
 
     panel.content.append(
       label,
       select,
-      formatLabel,
+      make(
+        "div",
+        "svx-label",
+        "Select Download Format"
+      ),
       formats,
       output
     );
 
     let busy = false;
 
-    const update = () => {
-      all.forEach(b => {
-        b.disabled = busy || !select.value;
+    function update() {
+      controls.forEach(button => {
+        button.disabled =
+          busy || !select.value;
       });
-    };
-
-    try {
-      const data = await api("schemeBrands");
-
-      if (!panel.dialog.open) return;
-
-      select.replaceChildren(
-        new Option("Select Brand", "")
-      );
-
-      data.brands.forEach(brand => {
-        select.append(
-          new Option(brand, brand)
-        );
-      });
-
-      select.disabled = false;
-
-      if (!data.brands.length) {
-        panel.message("No brands available.");
-      }
-
-    } catch (err) {
-      panel.message(err.message, true);
     }
 
-    select.addEventListener("change", () => {
+    update();
+
+    // Preload export libraries while user chooses.
+    loadVendor(
+      "jspdf.umd.min.js",
+      () => Boolean(window.jspdf?.jsPDF)
+    ).catch(() => {});
+
+    loadVendor(
+      "xlsx.full.min.js",
+      () => Boolean(window.XLSX)
+    ).catch(() => {});
+
+    function prefetch() {
+
       output.replaceChildren();
+
       panel.message("");
+
       update();
-    });
+
+      if (select.value) {
+
+        // Begin processing immediately when brand is selected.
+        getReport(select.value).catch(() => {});
+      }
+    }
+
+    select.onchange = prefetch;
+
+    // Preselect already chosen brand, when available.
+    const selected = norm(
+      $("svp-brand-input")?.value
+    );
+
+    if (cachedBrands.includes(selected)) {
+      select.value = selected;
+      prefetch();
+    }
+
+    if (!cachedBrands.length) {
+      panel.message(
+        "No brands available."
+      );
+    }
 
     async function generate(format) {
+
       if (busy || !select.value) return;
 
       busy = true;
-
       select.disabled = true;
 
       update();
 
       output.replaceChildren();
 
-      panel.message("Preparing scheme letter...");
+      const expectedToken = token();
 
       try {
-        const data = await api("schemeLetter", {
-          brand: select.value
-        });
 
-        if (!panel.dialog.open) return;
+        // Reuses background request or prepared data.
+        const record = await getReport(
+          select.value
+        );
 
-        const report = validateReport(data.report);
+        if (
+          !panel.dialog.open ||
+          !sessionValid(expectedToken)
+        ) return;
+
+        const report = prepareDownload(record);
 
         if (format === "PDF") {
 
-          await downloadPDF(report, panel);
+          await downloadPDF(
+            report,
+            panel,
+            expectedToken
+          );
 
-          panel.message("PDF generated.");
+          if (sessionValid(expectedToken)) {
+            panel.message("PDF generated.");
+          }
 
         } else if (format === "EXCEL") {
 
+          if (!sessionValid(expectedToken)) return;
+
           await downloadExcel(report);
 
-          panel.message("Excel file generated.");
+          panel.message(
+            "Excel file generated."
+          );
 
         } else {
 
-          await downloadImages(report, panel, output);
+          await downloadImages(
+            report,
+            panel,
+            output,
+            expectedToken
+          );
         }
 
-      } catch (err) {
-        panel.message(err.message, true);
+      } catch (error) {
+
+        panel.message(
+          error.message, true
+        );
 
       } finally {
+
         busy = false;
         select.disabled = false;
+
         update();
       }
     }
 
-    pdf.addEventListener(
-      "click", () => generate("PDF")
-    );
+    pdf.onclick = () => generate("PDF");
 
-    excel.addEventListener(
-      "click", () => generate("EXCEL")
-    );
+    excel.onclick = () => generate("EXCEL");
 
-    image.addEventListener(
-      "click", () => generate("IMAGE")
-    );
+    image.onclick = () => generate("IMAGE");
   }
 
-  /* ==============================
-     PASSWORD SHOW / HIDE
-     RUNAWAY LOGIN ANIMATION
-  ============================== */
+  /* =============================
+     EXISTING PASSWORD EYE + LOGIN
+  ============================= */
 
   function enhanceLogin() {
 
-    // This enhancement is for the existing home login.
     if ($("sv-dashboard")) return;
 
-    document.querySelectorAll('input[type="password"]')
-      .forEach(password => {
+    document.querySelectorAll(
+      'input[type="password"]'
+    ).forEach(password => {
 
-        if (password.dataset.svxPassword) return;
+      if (password.dataset.svxPassword) return;
 
-        let surface = password.parentElement;
-        let userField = null;
-        let loginButton = null;
+      let surface = password.parentElement;
+      let userField;
+      let loginButton;
 
-        for (
-          let i = 0;
-          surface && surface !== document.body && i < 9;
-          i++, surface = surface.parentElement
-        ) {
+      for (
+        let i = 0;
+        surface &&
+        surface !== document.body &&
+        i < 9;
+        i++, surface = surface.parentElement
+      ) {
 
-          userField = [...surface.querySelectorAll("input")]
-            .find(input =>
-              input !== password &&
-              ![
-                "hidden",
-                "password",
-                "checkbox",
-                "radio",
-                "submit"
-              ].includes(input.type)
-            );
-
-          loginButton = [
-            ...surface.querySelectorAll(
-              'button, input[type="submit"]'
-            )
-          ].find(b =>
-            /^(log\s*in|sign\s*in)$/i.test(
-              (b.textContent || b.value || "").trim()
-            )
-          );
-
-          if (userField && loginButton) break;
-        }
-
-        if (
-          !surface ||
-          surface === document.body ||
-          !userField ||
-          !loginButton
-        ) return;
-
-        password.dataset.svxPassword = "1";
-
-        surface.classList.add("svx-login-surface");
-
-        /* Password eye */
-
-        const wrap = make("div", "svx-password-wrap");
-
-        password.parentNode.insertBefore(
-          wrap, password
+        userField = [
+          ...surface.querySelectorAll("input")
+        ].find(input =>
+          input !== password &&
+          ![
+            "hidden",
+            "password",
+            "checkbox",
+            "radio",
+            "submit"
+          ].includes(input.type)
         );
 
-        wrap.append(password);
+        loginButton = [
+          ...surface.querySelectorAll(
+            'button,input[type="submit"]'
+          )
+        ].find(b =>
+          /^(log\s*in|sign\s*in)$/i.test(
+            (
+              b.textContent ||
+              b.value ||
+              ""
+            ).trim()
+          )
+        );
 
-        const eye = button("", "svx-eye");
+        if (userField && loginButton) break;
+      }
+
+      if (
+        !surface ||
+        surface === document.body ||
+        !userField ||
+        !loginButton
+      ) return;
+
+      password.dataset.svxPassword = "1";
+
+      surface.classList.add(
+        "svx-login-surface"
+      );
+
+      const wrap = make(
+        "div", "svx-password-wrap"
+      );
+
+      password.parentNode.insertBefore(
+        wrap, password
+      );
+
+      wrap.append(password);
+
+      const eye = btn("", "svx-eye");
+
+      eye.append(
+        make("span", "svx-eye-shape")
+      );
+
+      wrap.append(eye);
+
+      function setVisible(visible) {
+
+        password.type =
+          visible ? "text" : "password";
+
+        eye.classList.toggle(
+          "svx-eye-visible", visible
+        );
 
         eye.setAttribute(
-          "aria-label", "Show password"
+          "aria-label",
+          visible
+            ? "Hide password"
+            : "Show password"
         );
 
         eye.setAttribute(
-          "aria-pressed", "false"
+          "aria-pressed",
+          String(visible)
+        );
+      }
+
+      setVisible(false);
+
+      eye.onclick = () => {
+        setVisible(
+          password.type === "password"
+        );
+      };
+
+      const runway = make(
+        "div", "svx-runway"
+      );
+
+      loginButton.parentNode.insertBefore(
+        runway, loginButton
+      );
+
+      runway.append(loginButton);
+
+      loginButton.classList.add(
+        "svx-runaway-button"
+      );
+
+      let direction = 1;
+
+      const ready = () =>
+        userField.value.trim() !== "" &&
+        password.value !== "";
+
+      function update() {
+
+        runway.classList.toggle(
+          "svx-login-ready",
+          ready()
         );
 
-        eye.append(
-          make("span", "svx-eye-shape")
-        );
+        loginButton.style.transform =
+          "translateX(0)";
+      }
 
-        wrap.append(eye);
+      userField.addEventListener(
+        "input", update
+      );
 
-        function setVisible(visible) {
-          password.type = visible ? "text" : "password";
+      password.addEventListener(
+        "input", update
+      );
 
-          eye.classList.toggle(
-            "svx-eye-visible", visible
-          );
+      loginButton.addEventListener(
+        "pointerenter",
+        () => {
 
-          eye.setAttribute(
-            "aria-label",
-            visible ? "Hide password" : "Show password"
-          );
-
-          eye.setAttribute(
-            "aria-pressed", String(visible)
-          );
-        }
-
-        eye.addEventListener("click", () => {
-          setVisible(password.type === "password");
-        });
-
-        /* Moving login button */
-
-        const runway = make("div", "svx-runway");
-
-        loginButton.parentNode.insertBefore(
-          runway, loginButton
-        );
-
-        runway.append(loginButton);
-
-        loginButton.classList.add(
-          "svx-runaway-button"
-        );
-
-        let direction = 1;
-
-        const ready = () =>
-          userField.value.trim() !== "" &&
-          password.value !== "";
-
-        const update = () => {
-          const filled = ready();
-
-          runway.classList.toggle(
-            "svx-login-ready", filled
-          );
-
-          loginButton.style.transform =
-            "translateX(0)";
-        };
-
-        userField.addEventListener("input", update);
-        password.addEventListener("input", update);
-
-        loginButton.addEventListener("pointerenter", () => {
           if (
             ready() ||
             loginButton.disabled ||
@@ -1261,30 +1918,52 @@
             "translateX(" +
             distance * direction +
             "px)";
-        });
+        }
+      );
 
-        loginButton.addEventListener("focus", () => {
+      loginButton.addEventListener(
+        "focus",
+        () => {
           loginButton.style.transform =
             "translateX(0)";
-        });
+        }
+      );
 
-        loginButton.addEventListener("click", () => {
-          setVisible(false);
-        }, true);
+      loginButton.addEventListener(
+        "click",
+        () => setVisible(false),
+        true
+      );
 
-        surface.addEventListener("submit", () => {
-          setVisible(false);
-        }, true);
+      surface.addEventListener(
+        "submit",
+        () => setVisible(false),
+        true
+      );
 
-        update();
-      });
+      update();
+    });
   }
 
-  /* ==============================
-     ADD DASHBOARD BUTTONS
-  ============================== */
+  /* =============================
+     DASHBOARD INTEGRATION
+  ============================= */
+
+  function updateDownloadButton() {
+
+    const button = $("svx-scheme-download");
+
+    if (button) {
+      button.disabled =
+        !catalogReady ||
+        !sessionValid(currentToken);
+    }
+  }
 
   function enhanceDashboard() {
+
+    syncSession();
+
     const dashboard = $("sv-dashboard");
 
     if (!dashboard) return;
@@ -1300,23 +1979,22 @@
       !$("svx-scheme-download")
     ) {
 
-      const download = button(
+      const download = btn(
         "Download Scheme Letter",
         "svx-btn svx-download-btn"
       );
 
       download.id = "svx-scheme-download";
 
-      download.addEventListener(
-        "click",
-        openSchemeDownload
-      );
+      download.onclick = openSchemeDownload;
 
       heading.insertBefore(
         download,
         $("svp-refresh")
       );
     }
+
+    updateDownloadButton();
 
     const admin = $("sv-admin-section");
 
@@ -1331,27 +2009,29 @@
       !$("svx-delete-backups")
     ) {
 
-      const remove = button(
+      const remove = btn(
         "Delete Old Backups",
         "svx-backup-btn"
       );
 
       remove.id = "svx-delete-backups";
 
-      remove.addEventListener(
-        "click",
-        openBackupManager
-      );
+      remove.onclick = openBackupManager;
 
       const clear = $("sv-clear-data");
 
-      if (clear && admin.contains(clear)) {
+      if (
+        clear &&
+        admin.contains(clear)
+      ) {
+
         clear.parentNode.insertBefore(
           remove,
           clear.nextSibling
         );
 
       } else {
+
         admin.append(remove);
       }
     }
@@ -1363,26 +2043,33 @@
     }
   }
 
-  /* ==============================
-     INITIALIZATION
-  ============================== */
+  /* =============================
+     INITIALIZE
+  ============================= */
 
   let queued = false;
 
   function schedule() {
+
     if (queued) return;
 
     queued = true;
 
     requestAnimationFrame(() => {
+
       queued = false;
 
-      enhanceLogin();
-      enhanceDashboard();
+      if ($("sv-dashboard")) {
+        enhanceDashboard();
+
+      } else {
+        enhanceLogin();
+      }
     });
   }
 
   function start() {
+
     schedule();
 
     const observer = new MutationObserver(
@@ -1394,7 +2081,13 @@
       subtree: true
     });
 
-    setInterval(schedule, 1000);
+    // Only check session periodically on dashboard.
+    if ($("sv-dashboard")) {
+      setInterval(() => {
+        syncSession();
+        updateDownloadButton();
+      }, 2000);
+    }
   }
 
   if (document.readyState === "loading") {
@@ -1406,6 +2099,7 @@
     );
 
   } else {
+
     start();
   }
 
