@@ -1,0 +1,413 @@
+/* COMMON DASHBOARD */
+
+.sv-dash-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 18px;
+    margin-top: 18px;
+}
+
+#sv-products {
+    flex: 1;
+    min-width: 0;
+}
+
+.sv-product-panel {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.sv-product-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.sv-product-heading h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.sv-refresh-products {
+    border: 1px solid #dce4ef;
+    border-radius: 7px;
+    background: white;
+    color: #173879;
+    font-family: inherit;
+    font-size: 12px;
+    padding: 8px 14px;
+    cursor: pointer;
+}
+
+.sv-refresh-products:disabled {
+    opacity: 0.5;
+}
+
+.sv-product-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sv-product-filters label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.sv-product-panel select {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #f9fbff;
+    font-family: inherit;
+    color: #173879;
+    font-size: 13px;
+}
+
+.sv-product-status,
+.sv-product-error {
+    margin-top: 14px;
+    font-size: 13px;
+}
+
+.sv-product-status {
+    color: #768399;
+}
+
+.sv-product-error {
+    color: #b32632;
+}
+
+.sv-product-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 25px;
+    gap: 10px;
+}
+
+.sv-product-title h2 {
+    font-size: 21px;
+    margin: 0;
+}
+
+.sv-product-title p {
+    font-size: 13px;
+    color: #768399;
+    margin: 5px 0;
+}
+
+.sv-in-stock,
+.sv-out-stock,
+.sv-model-status {
+    display: inline-block;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 20px;
+}
+
+.sv-in-stock {
+    color: #247243;
+    background: #e2f5e9;
+}
+
+.sv-out-stock {
+    color: #b32632;
+    background: #fdebed;
+}
+
+.sv-model-status {
+    color: #173879;
+    background: #eaf0fb;
+    margin: 8px 0;
+}
+
+
+/* PRICING */
+
+.sv-pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.sv-price-card {
+    background: #f5f8fd;
+    border: 1px solid #e4ebf5;
+    border-radius: 10px;
+    padding: 15px;
+}
+
+.sv-price-card span,
+.sv-price-card strong {
+    display: block;
+}
+
+.sv-price-card span {
+    color: #768399;
+    font-size: 12px;
+}
+
+.sv-price-card strong {
+    color: #173879;
+    font-size: 24px;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+
+
+/* OFFER CARDS */
+
+.sv-detail-section {
+    margin-top: 24px;
+}
+
+.sv-detail-section h3 {
+    font-size: 16px;
+    margin: 0 0 12px;
+}
+
+.sv-scheme-grid,
+.sv-spec-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sv-scheme-card {
+    background: #f5fbf7;
+    border: 1px solid #d6ebdd;
+    border-radius: 9px;
+    padding: 14px;
+}
+
+.sv-scheme-card span,
+.sv-scheme-card strong,
+.sv-scheme-card small {
+    display: block;
+}
+
+.sv-scheme-card span {
+    font-size: 12px;
+    color: #557063;
+}
+
+.sv-scheme-card strong {
+    font-size: 23px;
+    color: #237647;
+    margin: 4px 0 8px;
+}
+
+.sv-scheme-card small {
+    font-size: 11px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+}
+
+.sv-applied {
+    color: #237647;
+}
+
+.sv-not-applied {
+    color: #a06b16;
+}
+
+
+/* NET PRICE */
+
+.sv-net-price {
+    margin-top: 18px;
+    padding: 20px;
+    border-radius: 12px;
+    background: #e1f3e8;
+    color: #17683b;
+}
+
+.sv-net-price span,
+.sv-net-price strong,
+.sv-net-price small {
+    display: block;
+}
+
+.sv-net-price span {
+    font-size: 13px;
+}
+
+.sv-net-price strong {
+    font-size: 34px;
+    margin: 3px 0;
+}
+
+.sv-net-price small {
+    font-size: 12px;
+}
+
+
+/* SPECIFICATIONS AND FINANCE */
+
+.sv-spec-card,
+.sv-finance-card {
+    border: 1px solid #e3e9f1;
+    border-radius: 9px;
+    background: white;
+    padding: 13px;
+    overflow-wrap: anywhere;
+}
+
+.sv-spec-card span {
+    display: block;
+    font-size: 11px;
+    color: #768399;
+    margin-bottom: 5px;
+}
+
+.sv-spec-card strong {
+    font-size: 13px;
+    font-weight: 500;
+    display: block;
+}
+
+.sv-finance-card {
+    margin-bottom: 10px;
+}
+
+.sv-finance-card p,
+.sv-finance-card small {
+    display: block;
+    font-size: 12px;
+    margin: 5px 0;
+}
+
+
+/* COMPACT ADMIN SIDEBAR */
+
+.sv-admin-panel {
+    width: 270px;
+    flex-shrink: 0;
+    background: white;
+    border-radius: 12px;
+    padding: 15px;
+    box-sizing: border-box;
+}
+
+.sv-admin-panel summary {
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sv-admin-panel h4 {
+    font-size: 13px;
+    margin: 15px 0 7px;
+}
+
+.sv-admin-panel input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    margin: 6px 0;
+    font-family: inherit;
+    font-size: 12px;
+    border: 1px solid #dce3ed;
+    border-radius: 7px;
+}
+
+.sv-admin-btn {
+    width: 100%;
+    padding: 10px;
+    margin: 4px 0;
+    border: 0;
+    border-radius: 7px;
+    background: #173879;
+    color: white;
+    font-size: 11px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.sv-admin-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.sv-publish-btn {
+    background: #237647;
+}
+
+.sv-clear-btn {
+    background: #fff1f2;
+    color: #b32632;
+    border: 1px solid #f1c5c9;
+}
+
+.sv-admin-panel hr {
+    border: 0;
+    border-top: 1px solid #e4eaf2;
+    margin: 12px 0;
+}
+
+#sv-db-status,
+#sv-import-message,
+#sv-import-preview,
+#sv-import-warnings {
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+#sv-import-preview {
+    background: #eff4fc;
+    border-radius: 7px;
+    padding: 10px;
+    margin: 8px 0;
+}
+
+#sv-import-warnings {
+    max-height: 180px;
+    overflow-y: auto;
+    color: #98651c;
+}
+
+
+/* MOBILE RESPONSIVE */
+
+@media (max-width: 768px) {
+
+    .sv-dash-layout {
+        flex-direction: column;
+    }
+
+    #sv-products,
+    .sv-admin-panel {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .sv-product-panel {
+        padding: 14px;
+    }
+
+    .sv-product-filters {
+        grid-template-columns: 1fr;
+    }
+
+    .sv-product-title h2 {
+        font-size: 18px;
+    }
+
+    .sv-price-card strong {
+        font-size: 20px;
+    }
+
+    .sv-net-price strong {
+        font-size: 29px;
+    }
+
+}
