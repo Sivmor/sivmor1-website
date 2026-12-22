@@ -1,1278 +1,1662 @@
-(function () {
+(() => {
+  "use strict";
 
-    "use strict";
+  const API_URL =
+    "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
 
-    const API_URL =
-        "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
+  const TOKEN_KEY = "sivmor_session_token";
 
-    const TOKEN_KEY = "sivmor_session_token";
+  const cssURL = new URL(
+    "products-v2.css",
+    document.currentScript.src
+  ).href;
 
-    const $ = id => document.getElementById(id);
+  const stylesheet = document.createElement("link");
+  stylesheet.rel = "stylesheet";
+  stylesheet.href = cssURL;
+  document.head.appendChild(stylesheet);
 
-    let catalog = [];
+  let root;
+  let dashboard;
+  let activeToken = "";
+  let activeRole = "";
+  let requestNumber = 0;
 
-    let started = false;
+  let models = [];
+  let version = "";
+  let category = "";
+  let segment = "";
+  let brand = "";
+  let modelId = "";
 
-    let requestNumber = 0;
+  let bundle = new Map();
+  let brandCombo;
+  let modelCombo;
 
-    let currentRole = "";
+  const $ = id => document.getElementById(id);
 
+  const norm = value =>
+    String(value ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, " ");
 
-    // =================================
-    // API CONNECTION
-    // =================================
+  const sortText = (a, b) =>
+    a.localeCompare(b, undefined, {
+      numeric: true,
+      sensitivity: "base"
+    });
 
-    async function api(action, extra = {}) {
+  const money = value => {
+    if (
+      value === null ||
+      value === undefined ||
+      value === "" ||
+      !Number.isFinite(Number(value))
+    ) return "—";
 
-        const token = sessionStorage.getItem(
-            TOKEN_KEY
-        );
+    return "₹" + Number(value).toLocaleString(
+      "en-IN",
+      {
+        maximumFractionDigits: 2
+      }
+    );
+  };
 
-        if (!token) {
+  const round = value =>
+    Math.round((value + Number.EPSILON) * 100) / 100;
 
-            throw new Error("Session expired.");
+  const make = (tag, className, text) => {
+    const element = document.createElement(tag);
 
-        }
+    if (className) element.className = className;
 
-        const response = await fetch(API_URL, {
-
-            method: "POST",
-
-            body: new URLSearchParams({
-
-                ...extra,
-
-                action,
-
-                token
-
-            }),
-
-            credentials: "omit"
-
-        });
-
-        if (!response.ok) {
-
-            throw new Error(
-                "Unable to connect to server."
-            );
-
-        }
-
-        const result = await response.json();
-
-        if (!result.success) {
-
-            throw new Error(
-
-                result.message ||
-
-                result.code ||
-
-                "Unable to load data."
-
-            );
-
-        }
-
-        return result;
-
+    if (text !== undefined) {
+      element.textContent = String(text);
     }
 
+    return element;
+  };
 
-    // =================================
-    // HELPERS
-    // =================================
+  function formatDate(value) {
+    if (!value) return "";
 
-    function element(tag, value, className) {
+    const match = String(value).match(
+      /^(\d{4})-(\d{2})-(\d{2})$/
+    );
 
-        const node = document.createElement(tag);
+    if (!match) return String(value);
 
-        if (value !== undefined) {
+    const months = [
+      "Jan", "Feb", "Mar", "Apr",
+      "May", "Jun", "Jul", "Aug",
+      "Sep", "Oct", "Nov", "Dec"
+    ];
 
-            node.textContent = value;
+    return Number(match[3]) + " " +
+      months[Number(match[2]) - 1] + " " +
+      match[1];
+  }
 
-        }
+  /* ==========================
+     API CONNECTION
+  ========================== */
 
-        if (className) {
+  async function api(action, values = {}) {
+    const token = activeToken;
 
-            node.className = className;
-
-        }
-
-        return node;
-
+    if (!token) {
+      throw new Error("Please login again.");
     }
 
+    const controller = new AbortController();
 
-    function currency(value) {
+    const timeout = setTimeout(
+      () => controller.abort(),
+      35000
+    );
 
-        return "₹" + Number(value).toLocaleString(
+    try {
+      const response = await fetch(API_URL, {
+        method: "POST",
 
-            "en-IN",
+        body: new URLSearchParams({
+          action: action,
+          token: token,
+          ...values
+        }),
 
-            {
+        redirect: "follow",
 
-                minimumFractionDigits: 0,
+        signal: controller.signal
+      });
 
-                maximumFractionDigits: 2
+      if (!response.ok) {
+        throw new Error("Unable to connect to the database.");
+      }
 
-            }
+      const data = await response.json();
 
+      if (!data.success) {
+        const error = new Error(
+          data.message || "Unable to load product data."
         );
 
+        error.code = data.code;
+
+        throw error;
+      }
+
+      return data;
+
+    } catch (error) {
+      if (error.name === "AbortError") {
+        throw new Error(
+          "Request timed out. Please refresh and try again."
+        );
+      }
+
+      throw error;
+
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function status(message = "", loading = false) {
+    const target = $("svp-status");
+
+    if (!target) return;
+
+    target.replaceChildren();
+
+    if (loading) {
+      target.append(
+        make("span", "svp-spinner")
+      );
     }
 
-
-    function showStatus(text, error = false) {
-
-        const status = $("sv-product-status");
-
-        status.textContent = text;
-
-        status.className = error
-
-            ? "sv-product-error"
-
-            : "sv-product-status";
-
+    if (message) {
+      target.append(
+        make("span", "", message)
+      );
     }
 
+    target.hidden = !message && !loading;
+  }
 
-    function fillSelect(select, items, placeholder) {
+  /* ==========================
+     SEARCHABLE DROPDOWNS
+  ========================== */
 
-        select.replaceChildren();
+  function createCombo(
+    mount,
+    id,
+    placeholder,
+    onSelect,
+    onEdit
+  ) {
+    const wrap = make("div", "svp-combo");
+    const field = make("div", "svp-combo-field");
 
-        const initial = new Option(
+    const input = make("input", "svp-combo-input");
 
-            placeholder,
+    input.id = id;
+    input.type = "text";
+    input.placeholder = placeholder;
+    input.autocomplete = "off";
 
-            ""
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-controls", id + "-options");
 
-        );
+    const toggle = make(
+      "button",
+      "svp-combo-toggle",
+      "⌄"
+    );
 
-        select.add(initial);
+    toggle.type = "button";
 
-        items.forEach(item => {
+    toggle.setAttribute(
+      "aria-label",
+      "Open suggestions"
+    );
 
-            select.add(new Option(
+    const list = make("div", "svp-options");
+    list.id = id + "-options";
+    list.hidden = true;
+    list.setAttribute("role", "listbox");
 
-                item.label,
+    field.append(input, toggle);
+    wrap.append(field, list);
+    mount.replaceChildren(wrap);
 
-                item.value
+    let options = [];
+    let matches = [];
+    let selected = null;
+    let highlighted = -1;
 
-            ));
+    function close() {
+      list.hidden = true;
+      highlighted = -1;
 
-        });
+      input.setAttribute(
+        "aria-expanded",
+        "false"
+      );
 
+      input.removeAttribute("aria-activedescendant");
     }
 
+    function choose(option) {
+      selected = option;
+      input.value = option.label;
 
-    // =================================
-    // DASHBOARD STRUCTURE
-    // =================================
+      input.classList.remove("svp-invalid");
+      input.setAttribute("aria-invalid", "false");
 
-    function buildInterface() {
+      close();
 
-        $("sv-products").innerHTML = `
-
-            <section class="sv-product-panel">
-
-                <div class="sv-product-heading">
-
-                    <h2>Product Dashboard</h2>
-
-                    <button
-                        id="sv-refresh-products"
-                        type="button"
-                        class="sv-refresh-products"
-                    >
-                        Refresh
-                    </button>
-
-                </div>
-
-                <div class="sv-product-filters">
-
-                    <div>
-                        <label for="sv-brand">Brand</label>
-                        <select id="sv-brand"></select>
-                    </div>
-
-                    <div>
-                        <label for="sv-model">Model</label>
-                        <select id="sv-model"></select>
-                    </div>
-
-                    <div>
-                        <label for="sv-variant">Variant</label>
-                        <select id="sv-variant"></select>
-                    </div>
-
-                </div>
-
-                <div
-                    id="sv-product-status"
-                    role="status"
-                ></div>
-
-                <div id="sv-product-result"></div>
-
-            </section>
-
-        `;
-
-        $("sv-brand").addEventListener(
-
-            "change",
-
-            brandChanged
-
-        );
-
-        $("sv-model").addEventListener(
-
-            "change",
-
-            modelChanged
-
-        );
-
-        $("sv-variant").addEventListener(
-
-            "change",
-
-            () => loadProduct("")
-
-        );
-
-        $("sv-refresh-products").addEventListener(
-
-            "click",
-
-            loadCatalog
-
-        );
-
+      onSelect(option.value);
     }
 
+    function render(showAll = false) {
+      if (input.disabled) return;
 
-    // =================================
-    // LOAD AVAILABLE MODELS
-    // =================================
+      const query = showAll ? "" : norm(input.value);
 
-    async function loadCatalog() {
-
-        const request = ++requestNumber;
-
-        const oldBrand = $("sv-brand").value;
-
-        const oldModel = $("sv-model").value;
-
-        const oldVariant = $("sv-variant").value;
-
-        $("sv-product-result").replaceChildren();
-
-        $("sv-refresh-products").disabled = true;
-
-        showStatus("Loading product database...");
-
-        try {
-
-            const result = await api("getCatalog");
-
-            if (request !== requestNumber) return;
-
-            catalog = result.models || [];
-
-            const brands = [...new Set(
-
-                catalog.map(item => item.brand)
-
-            )].sort();
-
-            fillSelect(
-
-                $("sv-brand"),
-
-                brands.map(brand => ({
-
-                    label: brand,
-
-                    value: brand
-
-                })),
-
-                "Select Brand"
-
-            );
-
-            $("sv-brand").value = oldBrand;
-
-            brandChanged();
-
-            $("sv-model").value = oldModel;
-
-            modelChanged();
-
-            $("sv-variant").value = oldVariant;
-
-            if ($("sv-variant").value) {
-
-                await loadProduct("");
-
-            } else {
-
-                showStatus(
-
-                    catalog.length
-
-                        ? "Select a model to view details."
-
-                        : "No product data published."
-
-                );
-
-            }
-
-        } catch (error) {
-
-            if (request === requestNumber) {
-
-                showStatus(error.message, true);
-
-            }
-
-        } finally {
-
-            $("sv-refresh-products").disabled = false;
-
-        }
-
-    }
-
-
-    // =================================
-    // BRAND FILTER
-    // =================================
-
-    function brandChanged() {
-
-        requestNumber++;
-
-        const brand = $("sv-brand").value;
-
-        const models = catalog.filter(
-
-            model => model.brand === brand
-
+      matches = options.filter(option => {
+        const haystack = norm(
+          option.search || option.label
         );
 
-        fillSelect(
-
-            $("sv-model"),
-
-            models.map(model => ({
-
-                label: model.name,
-
-                value: model.id
-
-            })),
-
-            "Select Model"
-
+        return query.split(" ").every(
+          word => haystack.includes(word)
         );
+      }).slice(0, 100);
 
-        fillSelect(
+      list.replaceChildren();
+      highlighted = -1;
 
-            $("sv-variant"),
-
-            [],
-
-            "Select Variant"
-
-        );
-
-        $("sv-product-result").replaceChildren();
-
-        showStatus(
-
-            brand ? "Select Model." : "Select Brand."
-
-        );
-
-    }
-
-
-    // =================================
-    // MODEL FILTER
-    // =================================
-
-    function modelChanged() {
-
-        requestNumber++;
-
-        const model = catalog.find(
-
-            item => item.id === $("sv-model").value
-
-        );
-
-        fillSelect(
-
-            $("sv-variant"),
-
-            model
-
-                ? model.variants.map(variant => ({
-
-                    label: variant.label,
-
-                    value: variant.id
-
-                }))
-
-                : [],
-
-            "Select Variant"
-
-        );
-
-        $("sv-product-result").replaceChildren();
-
-        showStatus("Select Variant.");
-
-        if (model && model.variants.length === 1) {
-
-            $("sv-variant").value =
-
-                model.variants[0].id;
-
-            loadProduct("");
-
-        }
-
-    }
-
-
-    // =================================
-    // FETCH LIVE PRODUCT
-    // =================================
-
-    async function loadProduct(bank = "") {
-
-        const variantId = $("sv-variant").value;
-
-        const request = ++requestNumber;
-
-        $("sv-product-result").replaceChildren();
-
-        if (!variantId) {
-
-            showStatus("Select Variant.");
-
-            return;
-
-        }
-
-        showStatus("Loading product information...");
-
-        try {
-
-            const result = await api(
-
-                "getProduct",
-
-                { variantId, bank }
-
-            );
-
-            if (request !== requestNumber) return;
-
-            if ($("sv-dashboard").hidden) return;
-
-            renderProduct(result.product);
-
-            showStatus("");
-
-        } catch (error) {
-
-            if (request !== requestNumber) return;
-
-            $("sv-product-result").replaceChildren();
-
-            showStatus(error.message, true);
-
-        }
-
-    }
-
-
-    // =================================
-    // PRICE CARD
-    // =================================
-
-    function priceCard(label, amount) {
-
-        const card = element(
-
+      if (!matches.length) {
+        list.append(
+          make(
             "div",
+            "svp-no-match",
+            "No matching results"
+          )
+        );
+      }
 
-            undefined,
+      matches.forEach((option, i) => {
+        const item = make(
+          "button",
+          "svp-option",
+          option.label
+        );
 
-            "sv-price-card"
+        item.id = id + "-option-" + i;
+        item.type = "button";
 
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", "false");
+
+        item.addEventListener(
+          "mousedown",
+          e => e.preventDefault()
+        );
+
+        item.addEventListener(
+          "click",
+          () => choose(option)
+        );
+
+        list.append(item);
+      });
+
+      list.hidden = false;
+
+      input.setAttribute(
+        "aria-expanded",
+        "true"
+      );
+    }
+
+    function validateInput() {
+      const value = norm(input.value);
+
+      if (!value) {
+        close();
+        return;
+      }
+
+      if (
+        selected &&
+        value === norm(selected.label)
+      ) {
+        close();
+        return;
+      }
+
+      const exact = options.filter(
+        option => norm(option.label) === value
+      );
+
+      if (exact.length === 1) {
+        choose(exact[0]);
+        return;
+      }
+
+      input.value = "";
+      selected = null;
+
+      input.classList.add("svp-invalid");
+
+      input.setAttribute(
+        "aria-invalid",
+        "true"
+      );
+
+      close();
+
+      status(
+        "Please select a valid option from the list."
+      );
+
+      onEdit();
+    }
+
+    input.addEventListener("input", () => {
+      if (selected) {
+        selected = null;
+        onEdit();
+      }
+
+      input.classList.remove("svp-invalid");
+      input.setAttribute("aria-invalid", "false");
+
+      render();
+    });
+
+    input.addEventListener("focus", () => {
+      render(Boolean(selected));
+    });
+
+    input.addEventListener("blur", () => {
+      validateInput();
+    });
+
+    toggle.addEventListener("mousedown", e => {
+      e.preventDefault();
+    });
+
+    toggle.addEventListener("click", () => {
+      input.focus();
+      render(true);
+    });
+
+    input.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        close();
+        return;
+      }
+
+      if (
+        e.key === "ArrowDown" ||
+        e.key === "ArrowUp"
+      ) {
+        e.preventDefault();
+
+        if (list.hidden) {
+          render(Boolean(selected));
+        }
+
+        if (!matches.length) return;
+
+        if (e.key === "ArrowDown") {
+          highlighted = Math.min(
+            highlighted + 1,
+            matches.length - 1
+          );
+        } else {
+          highlighted = Math.max(
+            highlighted - 1,
+            0
+          );
+        }
+
+        [...list.querySelectorAll(".svp-option")]
+          .forEach((item, i) => {
+            item.classList.toggle(
+              "svp-option-active",
+              highlighted === i
+            );
+
+            item.setAttribute(
+              "aria-selected",
+              String(highlighted === i)
+            );
+          });
+
+        const item = list.children[highlighted];
+
+        if (item) {
+          input.setAttribute(
+            "aria-activedescendant",
+            item.id
+          );
+
+          item.scrollIntoView({
+            block: "nearest"
+          });
+        }
+      }
+
+      if (e.key === "Enter") {
+        e.preventDefault();
+
+        if (highlighted >= 0 && matches[highlighted]) {
+          choose(matches[highlighted]);
+        } else {
+          validateInput();
+        }
+      }
+    });
+
+    return {
+      setOptions(values, disabled = false) {
+        options = values;
+        selected = null;
+
+        input.value = "";
+        input.disabled = disabled;
+        toggle.disabled = disabled;
+
+        input.classList.remove("svp-invalid");
+
+        close();
+      }
+    };
+  }
+
+  /* ==========================
+     DASHBOARD LAYOUT
+  ========================== */
+
+  function buildDashboard() {
+    root.innerHTML = `
+      <div class="svp-heading">
+        <h2>Product Dashboard</h2>
+        <button type="button"
+          class="svp-small-btn"
+          id="svp-refresh">
+          Refresh
+        </button>
+      </div>
+
+      <div id="svp-category-screen">
+        <h3 class="svp-category-title">
+          Select Product Category
+        </h3>
+        <div id="svp-categories"
+          class="svp-categories"></div>
+      </div>
+
+      <div id="svp-product-screen" hidden>
+
+        <div class="svp-category-bar">
+          <span id="svp-current-category"></span>
+
+          <button type="button"
+            id="svp-change-category"
+            class="svp-small-btn">
+            Change Category
+          </button>
+        </div>
+
+        <div class="svp-filters">
+          <div class="svp-filter">
+            <label for="svp-segment">
+              Segment Criteria
+            </label>
+            <select id="svp-segment"></select>
+          </div>
+
+          <div class="svp-filter">
+            <label for="svp-brand-input">
+              Brand
+            </label>
+            <div id="svp-brand-mount"></div>
+          </div>
+
+          <div class="svp-filter">
+            <label for="svp-model-input">
+              Model
+            </label>
+            <div id="svp-model-mount"></div>
+          </div>
+
+          <div class="svp-filter">
+            <label for="svp-variant">
+              Variant
+            </label>
+            <select id="svp-variant" disabled>
+              <option value="">
+                Select variant
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div id="svp-result"></div>
+      </div>
+
+      <div id="svp-status"
+        class="svp-status"
+        aria-live="polite"
+        hidden></div>
+    `;
+
+    $("svp-refresh").addEventListener(
+      "click",
+      () => loadCatalog(true)
+    );
+
+    $("svp-change-category").addEventListener(
+      "click",
+      showCategories
+    );
+
+    $("svp-segment").addEventListener(
+      "change",
+      () => {
+        segment = $("svp-segment").value;
+        brand = "";
+        resetModel();
+        updateBrands();
+        updateModels();
+
+        status(
+          "Select or search for a model."
+        );
+      }
+    );
+
+    $("svp-variant").addEventListener(
+      "change",
+      renderSelectedVariant
+    );
+
+    brandCombo = createCombo(
+      $("svp-brand-mount"),
+      "svp-brand-input",
+      "Search or select brand",
+
+      selectedBrand => {
+        brand = selectedBrand;
+        resetModel();
+        updateModels();
+
+        status(
+          "Search or select a model."
+        );
+      },
+
+      () => {
+        brand = "";
+        resetModel();
+        updateModels();
+      }
+    );
+
+    modelCombo = createCombo(
+      $("svp-model-mount"),
+      "svp-model-input",
+      "Search or select model",
+
+      selectedModel => {
+        selectModel(selectedModel);
+      },
+
+      () => {
+        resetModel();
+      }
+    );
+  }
+
+  /* ==========================
+     CATEGORY SELECTION
+  ========================== */
+
+  function showCategories() {
+    requestNumber++;
+
+    category = "";
+    segment = "";
+    brand = "";
+
+    resetModel();
+
+    $("svp-category-screen").hidden = false;
+    $("svp-product-screen").hidden = true;
+
+    const target = $("svp-categories");
+
+    target.replaceChildren();
+
+    const categories = [
+      ...new Set(
+        models.map(m => norm(m.category)).filter(Boolean)
+      )
+    ].sort((a, b) => {
+      const priority = [
+        "SMART MOBILE",
+        "TABLET"
+      ];
+
+      const first = priority.indexOf(a);
+      const second = priority.indexOf(b);
+
+      return (
+        (first < 0 ? 99 : first) -
+        (second < 0 ? 99 : second)
+      ) || sortText(a, b);
+    });
+
+    categories.forEach(value => {
+      const button = make(
+        "button",
+        "svp-category-card"
+      );
+
+      button.type = "button";
+
+      const device = make(
+        "div",
+        value === "TABLET"
+          ? "svp-device svp-tablet"
+          : "svp-device"
+      );
+
+      button.append(
+        device,
+        make("strong", "", value)
+      );
+
+      button.addEventListener(
+        "click",
+        () => selectCategory(value)
+      );
+
+      target.append(button);
+    });
+
+    status(
+      categories.length
+        ? ""
+        : "No products available in the database."
+    );
+  }
+
+  function selectCategory(value) {
+    category = value;
+    segment = "";
+    brand = "";
+
+    resetModel();
+
+    $("svp-category-screen").hidden = true;
+    $("svp-product-screen").hidden = false;
+
+    $("svp-current-category").textContent = category;
+
+    const segments = [...new Set(
+      categoryModels()
+        .flatMap(m => m.variants)
+        .map(v => String(v.segment || "").trim())
+        .filter(Boolean)
+    )].sort(sortText);
+
+    fillSelect(
+      $("svp-segment"),
+      segments.map(s => ({
+        value: s,
+        label: s
+      })),
+      "All Segments"
+    );
+
+    updateBrands();
+    updateModels();
+
+    status("Select or search for a model.");
+  }
+
+  function categoryModels() {
+    return models.filter(
+      model => norm(model.category) === category
+    );
+  }
+
+  function eligibleVariants(model) {
+    return model.variants.filter(v =>
+      !segment ||
+      norm(v.segment) === norm(segment)
+    );
+  }
+
+  function filteredModels() {
+    return categoryModels().filter(model =>
+      eligibleVariants(model).length > 0
+    );
+  }
+
+  function updateBrands() {
+    const brands = [...new Set(
+      filteredModels().map(m => m.brand)
+    )].sort(sortText);
+
+    brandCombo.setOptions(
+      brands.map(name => ({
+        value: name,
+        label: name
+      })),
+      !brands.length
+    );
+  }
+
+  function updateModels() {
+    const options = filteredModels()
+      .filter(model =>
+        !brand ||
+        norm(model.brand) === norm(brand)
+      )
+      .map(model => ({
+        value: model.id,
+
+        label: brand
+          ? model.name
+          : model.brand + " " + model.name,
+
+        search: model.brand + " " + model.name
+      }));
+
+    modelCombo.setOptions(
+      options,
+      !options.length
+    );
+  }
+
+  function fillSelect(
+    select,
+    items,
+    placeholder
+  ) {
+    select.replaceChildren();
+
+    if (placeholder !== null) {
+      select.append(
+        new Option(placeholder, "")
+      );
+    }
+
+    items.forEach(item => {
+      select.append(
+        new Option(item.label, item.value)
+      );
+    });
+  }
+
+  /* ==========================
+     FAST CATALOG LOADING
+  ========================== */
+
+  async function loadCatalog(fresh = false) {
+    const currentRequest = ++requestNumber;
+
+    models = [];
+    bundle.clear();
+
+    $("svp-category-screen").hidden = false;
+    $("svp-product-screen").hidden = true;
+
+    $("svp-categories").replaceChildren();
+    $("svp-result").replaceChildren();
+
+    $("svp-refresh").disabled = true;
+
+    status("Loading product catalog...", true);
+
+    try {
+      const data = await api(
+        "getCatalog",
+        {
+          fresh: fresh ? "1" : "0"
+        }
+      );
+
+      if (currentRequest !== requestNumber) return;
+
+      version = data.version || "";
+      models = data.models || [];
+
+      showCategories();
+
+    } catch (error) {
+      if (currentRequest === requestNumber) {
+        status(error.message);
+      }
+
+    } finally {
+      const button = $("svp-refresh");
+
+      if (button) button.disabled = false;
+    }
+  }
+
+  function resetModel() {
+    requestNumber++;
+
+    modelId = "";
+    bundle.clear();
+
+    const variant = $("svp-variant");
+    const result = $("svp-result");
+
+    if (variant) {
+      fillSelect(variant, [], "Select variant");
+      variant.disabled = true;
+    }
+
+    if (result) {
+      result.replaceChildren();
+    }
+  }
+
+  /* ==========================
+     SELECT MODEL
+  ========================== */
+
+  async function selectModel(id) {
+    resetModel();
+
+    const model = filteredModels().find(
+      item => item.id === id
+    );
+
+    if (!model) {
+      status("Invalid model selection.");
+      return;
+    }
+
+    modelId = model.id;
+
+    const variants = eligibleVariants(model);
+
+    if (!variants.length) {
+      status("No matching variant.");
+      return;
+    }
+
+    const select = $("svp-variant");
+
+    fillSelect(
+      select,
+
+      variants.map(variant => ({
+        value: variant.id,
+        label: variant.label || variant.id
+      })),
+
+      null
+    );
+
+    // Prefer an in-stock variant, otherwise first match.
+    const first = variants.find(
+      variant => [
+        "YES",
+        "IN STOCK",
+        "AVAILABLE"
+      ].includes(norm(variant.stock))
+    ) || variants[0];
+
+    select.value = first.id;
+    select.disabled = false;
+
+    const currentRequest = ++requestNumber;
+
+    status("Loading specifications and schemes...", true);
+
+    try {
+      const data = await api("getProduct", {
+        modelId: model.id,
+        catalogVersion: version
+      });
+
+      if (
+        currentRequest !== requestNumber ||
+        modelId !== model.id
+      ) return;
+
+      bundle = new Map(
+        (data.products || []).map(product => [
+          product.variantId,
+          product
+        ])
+      );
+
+      renderSelectedVariant();
+
+    } catch (error) {
+      if (currentRequest !== requestNumber) return;
+
+      if (error.code === "CATALOG_CHANGED") {
+        loadCatalog(true);
+        return;
+      }
+
+      status(error.message);
+    }
+  }
+
+  function renderSelectedVariant() {
+    const id = $("svp-variant").value;
+    const product = bundle.get(id);
+
+    if (!product) {
+      $("svp-result").replaceChildren();
+
+      status("Loading product details...", true);
+      return;
+    }
+
+    status("");
+
+    renderProduct(product, "");
+  }
+
+  /* ==========================
+     PRODUCT PRICING
+  ========================== */
+
+  function priceCard(label, value, extraClass = "") {
+    const card = make(
+      "div",
+      "svp-price-card " + extraClass
+    );
+
+    card.append(
+      make("span", "svp-price-label", label),
+
+      make(
+        "strong",
+        "svp-price-value",
+        money(value)
+      )
+    );
+
+    return card;
+  }
+
+  function renderProduct(
+    product,
+    selectedBank = ""
+  ) {
+    const target = $("svp-result");
+
+    target.replaceChildren();
+
+    const header = make("div", "svp-product-header");
+
+    const info = make("div", "svp-product-info");
+
+    info.append(
+      make(
+        "h2",
+        "svp-model-title",
+        product.brand + " " + product.model
+      ),
+
+      make(
+        "div",
+        "svp-variant-label",
+        product.variant || ""
+      )
+    );
+
+    const badges = make("div", "svp-badges");
+
+    if (product.status) {
+      badges.append(
+        make("span", "svp-badge", product.status)
+      );
+    }
+
+    if (product.segment) {
+      badges.append(
+        make("span", "svp-badge", product.segment)
+      );
+    }
+
+    info.append(badges);
+    header.append(info);
+
+    const stock = norm(product.stock);
+
+    if ([
+      "YES",
+      "IN STOCK",
+      "AVAILABLE"
+    ].includes(stock)) {
+      header.append(
+        make("span", "svp-stock", "In Stock")
+      );
+
+    } else if ([
+      "NO",
+      "OUT OF STOCK",
+      "NOT AVAILABLE"
+    ].includes(stock)) {
+      header.append(
+        make(
+          "span",
+          "svp-stock svp-stock-out",
+          "Out of Stock"
+        )
+      );
+    }
+
+    target.append(header);
+
+    const price = product.price || {};
+
+    const priceRow = make("div", "svp-price-grid");
+
+    if (price.mop != null) {
+      priceRow.append(
+        priceCard("MOP", price.mop)
+      );
+    }
+
+    if (
+      price.dp !== undefined &&
+      price.dp !== null
+    ) {
+      priceRow.append(
+        priceCard("DP", price.dp)
+      );
+    }
+
+    // NLC is never calculated from DP or MOP.
+    // It must be supplied by the authorized backend.
+    if (
+      Object.prototype.hasOwnProperty.call(
+        price,
+        "nlc"
+      ) &&
+      price.nlc !== null &&
+      price.nlc !== ""
+    ) {
+      priceRow.append(
+        priceCard(
+          "NLC",
+          Math.ceil(Number(price.nlc)),
+          "svp-nlc"
+        )
+      );
+    }
+
+    if (priceRow.children.length) {
+      target.append(priceRow);
+    }
+
+    /* BANK SELECTION */
+
+    if (product.banks?.length) {
+      const bankRow = make("div", "svp-bank-row");
+
+      const bankLabel = make(
+        "label",
+        "",
+        "Select bank for cashback"
+      );
+
+      bankLabel.htmlFor = "svp-bank";
+
+      const bankSelect = make("select", "svp-bank-select");
+      bankSelect.id = "svp-bank";
+
+      fillSelect(
+        bankSelect,
+
+        product.banks.map(bank => ({
+          value: bank,
+          label: bank
+        })),
+
+        "Select bank"
+      );
+
+      bankSelect.value = selectedBank;
+
+      bankSelect.addEventListener(
+        "change",
+
+        () => {
+          renderProduct(
+            product,
+            bankSelect.value
+          );
+
+          $("svp-bank")?.focus();
+        }
+      );
+
+      bankRow.append(bankLabel, bankSelect);
+
+      target.append(bankRow);
+    }
+
+    /* ACTIVE SCHEMES */
+
+    const schemes = product.schemes || [];
+
+    let totalDiscount = 0;
+
+    if (schemes.length) {
+      target.append(
+        make(
+          "h3",
+          "svp-section-title",
+          "Available Schemes"
+        )
+      );
+
+      const grid = make("div", "svp-scheme-grid");
+
+      schemes.forEach(scheme => {
+        const bankMatches =
+          norm(scheme.bank) === "ANY" ||
+          (
+            selectedBank &&
+            norm(selectedBank) === norm(scheme.bank)
+          );
+
+        const applied =
+          scheme.deductible === true &&
+          Boolean(bankMatches) &&
+          scheme.benefit != null;
+
+        if (applied) {
+          totalDiscount += Number(scheme.benefit);
+        }
+
+        const card = make(
+          "div",
+          "svp-scheme-card"
         );
 
         card.append(
+          make(
+            "div",
+            "svp-scheme-name",
+            scheme.name || scheme.type
+          ),
 
-            element("span", label),
+          make(
+            "strong",
+            "svp-scheme-value",
 
-            element("strong", currency(amount))
-
+            scheme.benefit !== null
+              ? money(scheme.benefit)
+              : scheme.amountType === "PERCENT"
+                ? scheme.amount + "%"
+                : "—"
+          )
         );
 
-        return card;
+        const start = formatDate(scheme.startDate);
+        const end = formatDate(scheme.endDate);
 
-    }
+        if (start && end) {
+          card.append(
+            make(
+              "div",
+              "svp-scheme-date",
+              start + " to " + end
+            )
+          );
+        }
 
+        if (
+          scheme.bank &&
+          norm(scheme.bank) !== "ANY"
+        ) {
+          card.append(
+            make(
+              "div",
+              "svp-scheme-detail",
+              scheme.bank
+            )
+          );
+        }
 
-    // =================================
-    // DISPLAY PRODUCT
-    // =================================
-
-    function renderProduct(product) {
-
-        const root = $("sv-product-result");
-
-        root.replaceChildren();
-
-
-        const heading = element(
-
+        card.append(
+          make(
             "div",
 
-            undefined,
+            applied
+              ? "svp-scheme-applied"
+              : "svp-scheme-detail",
 
-            "sv-product-title"
-
+            applied
+              ? "Included in Net Price"
+              : scheme.deductible && scheme.bank &&
+                norm(scheme.bank) !== "ANY"
+                ? "Select eligible bank"
+                : "Subject to offer terms"
+          )
         );
 
-        const info = element("div");
-
-        info.append(
-
-            element(
-
-                "h2",
-
-                product.brand + " " + product.model
-
-            ),
-
-            element(
-
-                "p",
-
-                product.variant ||
-
-                [product.ram, product.rom]
-
-                    .filter(Boolean)
-
-                    .join(" / ")
-
+        if (scheme.eligibility) {
+          card.append(
+            make(
+              "div",
+              "svp-scheme-detail",
+              scheme.eligibility
             )
+          );
+        }
 
+        if (scheme.terms) {
+          card.append(
+            make(
+              "div",
+              "svp-scheme-detail",
+              scheme.terms
+            )
+          );
+        }
+
+        grid.append(card);
+      });
+
+      target.append(grid);
+    }
+
+    totalDiscount = round(totalDiscount);
+
+    /* NET PRICE */
+
+    if (price.mop !== null && price.mop !== undefined) {
+
+      if (totalDiscount <= Number(price.mop)) {
+
+        const net = make("div", "svp-net-card");
+
+        const description = make(
+          "div",
+          "svp-net-description"
         );
 
-        heading.appendChild(info);
-
-        const stock = element(
-
+        description.append(
+          make(
             "span",
+            "svp-net-label",
+            "Net Price"
+          ),
 
-            product.stock === "YES"
-
-                ? "In Stock"
-
-                : "Out of Stock",
-
-            product.stock === "YES"
-
-                ? "sv-in-stock"
-
-                : "sv-out-stock"
-
+          make(
+            "small",
+            "",
+            "Combined benefits: " +
+              money(totalDiscount)
+          )
         );
 
-        heading.appendChild(stock);
+        net.append(
+          description,
 
-        root.appendChild(heading);
-
-
-        if (product.status) {
-
-            root.appendChild(
-
-                element(
-
-                    "span",
-
-                    product.status,
-
-                    "sv-model-status"
-
-                )
-
-            );
-
-        }
-
-
-        // =============================
-        // PRICE CARDS
-        // =============================
-
-        const prices = element(
-
-            "div",
-
-            undefined,
-
-            "sv-pricing-grid"
-
-        );
-
-        prices.appendChild(
-
-            priceCard("MOP", product.price.mop)
-
-        );
-
-        if (
-
-            Object.prototype.hasOwnProperty.call(
-
-                product.price,
-
-                "dp"
-
+          make(
+            "strong",
+            "svp-net-value",
+            money(
+              round(
+                Number(price.mop) - totalDiscount
+              )
             )
+          )
+        );
 
-        ) {
+        target.append(net);
 
-            prices.appendChild(
-
-                priceCard("DP", product.price.dp)
-
-            );
-
-        }
-
-
-        // NLC card can only be created if
-        // authorized backend supplies NLC.
-
-        if (
-
-            Object.prototype.hasOwnProperty.call(
-
-                product.price,
-
-                "nlc"
-
-            )
-
-        ) {
-
-            prices.appendChild(
-
-                priceCard("NLC", product.price.nlc)
-
-            );
-
-        }
-
-        root.appendChild(prices);
-
-
-        // =============================
-        // BANK SELECTOR
-        // =============================
-
-        if (product.banks.length) {
-
-            const bankBox = element(
-
-                "div",
-
-                undefined,
-
-                "sv-detail-section"
-
-            );
-
-            bankBox.appendChild(
-
-                element("h3", "Bank Cashback")
-
-            );
-
-            const selector = element("select");
-
-            selector.setAttribute(
-
-                "aria-label",
-
-                "Select bank"
-
-            );
-
-            fillSelect(
-
-                selector,
-
-                product.banks.map(bank => ({
-
-                    label: bank,
-
-                    value: bank
-
-                })),
-
-                "Select Bank"
-
-            );
-
-            selector.value = product.selectedBank;
-
-            selector.addEventListener(
-
-                "change",
-
-                () => loadProduct(selector.value)
-
-            );
-
-            bankBox.appendChild(selector);
-
-            root.appendChild(bankBox);
-
-        }
-
-
-        // =============================
-        // SCHEME CARDS
-        // =============================
-
-        if (product.schemes.length) {
-
-            const section = element(
-
-                "section",
-
-                undefined,
-
-                "sv-detail-section"
-
-            );
-
-            section.appendChild(
-
-                element("h3", "Available Schemes")
-
-            );
-
-            const grid = element(
-
-                "div",
-
-                undefined,
-
-                "sv-scheme-grid"
-
-            );
-
-            product.schemes.forEach(scheme => {
-
-                const card = element(
-
-                    "div",
-
-                    undefined,
-
-                    "sv-scheme-card"
-
-                );
-
-                card.append(
-
-                    element("span", scheme.name),
-
-                    element(
-
-                        "strong",
-
-                        currency(scheme.benefit)
-
-                    )
-
-                );
-
-                if (scheme.amountType === "PERCENT") {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            scheme.amount + "% of MOP"
-
-                        )
-
-                    );
-
-                }
-
-                if (scheme.bank !== "ANY") {
-
-                    card.appendChild(
-
-                        element("small", scheme.bank)
-
-                    );
-
-                }
-
-                if (scheme.startDate && scheme.endDate) {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            scheme.startDate +
-
-                            " to " +
-
-                            scheme.endDate
-
-                        )
-
-                    );
-
-                }
-
-                if (scheme.eligibility) {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            scheme.eligibility
-
-                        )
-
-                    );
-
-                }
-
-                if (scheme.terms) {
-
-                    card.appendChild(
-
-                        element("small", scheme.terms)
-
-                    );
-
-                }
-
-                card.appendChild(
-
-                    element(
-
-                        "small",
-
-                        scheme.applied
-
-                            ? "Included in Net Price"
-
-                            : "Not included in Net Price",
-
-                        scheme.applied
-
-                            ? "sv-applied"
-
-                            : "sv-not-applied"
-
-                    )
-
-                );
-
-                grid.appendChild(card);
-
-            });
-
-            section.appendChild(grid);
-
-            root.appendChild(section);
-
-        }
-
-
-        // =============================
-        // NET PRICE
-        // =============================
-
-        const net = element(
-
+      } else {
+        target.append(
+          make(
             "div",
+            "svp-warning",
 
-            undefined,
-
-            "sv-net-price"
-
+            "Combined benefits exceed MOP. " +
+            "Please contact the administrator."
+          )
         );
-
-        net.appendChild(
-
-            element("span", "Net Price")
-
-        );
-
-        if (product.price.netPrice === null) {
-
-            net.appendChild(
-
-                element(
-
-                    "strong",
-
-                    "Check scheme data"
-
-                )
-
-            );
-
-        } else {
-
-            net.append(
-
-                element(
-
-                    "strong",
-
-                    currency(product.price.netPrice)
-
-                ),
-
-                element(
-
-                    "small",
-
-                    "Combined benefits: " +
-
-                    currency(product.price.totalDiscount)
-
-                )
-
-            );
-
-        }
-
-        root.appendChild(net);
-
-
-        // =============================
-        // FINANCE PLANS
-        // =============================
-
-        if (product.finance.length) {
-
-            const section = element(
-
-                "section",
-
-                undefined,
-
-                "sv-detail-section"
-
-            );
-
-            section.appendChild(
-
-                element("h3", "Finance Offers")
-
-            );
-
-            product.finance.forEach(plan => {
-
-                const card = element(
-
-                    "div",
-
-                    undefined,
-
-                    "sv-finance-card"
-
-                );
-
-                card.append(
-
-                    element("strong", plan.company),
-
-                    element("p", plan.plan || "")
-
-                );
-
-                if (plan.tenure !== "") {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            "Tenure: " +
-
-                            plan.tenure + " months"
-
-                        )
-
-                    );
-
-                }
-
-                if (plan.downPayment !== "") {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            "Down payment: " +
-
-                            currency(plan.downPayment)
-
-                        )
-
-                    );
-
-                }
-
-                if (plan.emi !== "") {
-
-                    card.appendChild(
-
-                        element(
-
-                            "small",
-
-                            "EMI: " + currency(plan.emi)
-
-                        )
-
-                    );
-
-                }
-
-                if (plan.terms) {
-
-                    card.appendChild(
-
-                        element("small", plan.terms)
-
-                    );
-
-                }
-
-                section.appendChild(card);
-
-            });
-
-            root.appendChild(section);
-
-        }
-
-
-        // =============================
-        // SPECIFICATIONS
-        // =============================
-
-        if (product.specifications.length) {
-
-            const section = element(
-
-                "section",
-
-                undefined,
-
-                "sv-detail-section"
-
-            );
-
-            section.appendChild(
-
-                element("h3", "Product Specifications")
-
-            );
-
-            const grid = element(
-
-                "div",
-
-                undefined,
-
-                "sv-spec-grid"
-
-            );
-
-            product.specifications.forEach(spec => {
-
-                const card = element(
-
-                    "div",
-
-                    undefined,
-
-                    "sv-spec-card"
-
-                );
-
-                card.append(
-
-                    element("span", spec.label),
-
-                    element("strong", String(spec.value))
-
-                );
-
-                grid.appendChild(card);
-
-            });
-
-            section.appendChild(grid);
-
-            root.appendChild(section);
-
-        }
-
+      }
     }
 
+    /* FINANCE PLANS */
 
-    // =================================
-    // INITIALIZE AFTER LOGIN
-    // =================================
+    if (product.finance?.length) {
+      target.append(
+        make(
+          "h3",
+          "svp-section-title",
+          "Finance Plans"
+        )
+      );
 
-    function initialize() {
+      const grid = make("div", "svp-finance-grid");
 
-        const dashboard = $("sv-dashboard");
-
-        if (!dashboard) return;
-
-        function verifyView() {
-
-            if (dashboard.hidden) {
-
-                requestNumber++;
-
-                if (started) {
-
-                    $("sv-product-result")
-
-                        .replaceChildren();
-
-                }
-
-                started = false;
-
-                return;
-
-            }
-
-            const role = $("sv-role").textContent;
-
-            if (!started) {
-
-                started = true;
-
-                currentRole = role;
-
-                buildInterface();
-
-                loadCatalog();
-
-            } else if (currentRole !== role) {
-
-                currentRole = role;
-
-                $("sv-product-result")
-
-                    .replaceChildren();
-
-                loadCatalog();
-
-            }
-
-        }
-
-        new MutationObserver(verifyView).observe(
-
-            dashboard,
-
-            {
-
-                attributes: true,
-
-                attributeFilter: ["hidden"]
-
-            }
-
+      product.finance.forEach(plan => {
+        const card = make(
+          "div",
+          "svp-finance-card"
         );
 
-        new MutationObserver(verifyView).observe(
-
-            $("sv-role"),
-
-            {
-
-                childList: true,
-
-                characterData: true,
-
-                subtree: true
-
-            }
-
+        card.append(
+          make(
+            "strong",
+            "",
+            plan.company +
+              (plan.plan ? " — " + plan.plan : "")
+          )
         );
 
-        verifyView();
+        [
+          ["Tenure", plan.tenure],
+          ["Down Payment", plan.downPayment],
+          ["EMI", plan.emi],
+          ["Interest Type", plan.interestType],
+          ["Processing Fee", plan.processingFee],
+          ["Terms", plan.terms]
+        ].forEach(([label, value]) => {
+          if (
+            value !== "" &&
+            value !== null &&
+            value !== undefined
+          ) {
+            card.append(
+              make(
+                "div",
+                "svp-finance-detail",
+                label + ": " + value
+              )
+            );
+          }
+        });
 
+        grid.append(card);
+      });
+
+      target.append(grid);
     }
 
+    /* SPECIFICATIONS */
 
-    if (document.readyState === "loading") {
+    const specs = Object.entries(
+      product.specifications || {}
+    );
 
-        document.addEventListener(
+    if (
+      specs.length ||
+      product.ram ||
+      product.rom
+    ) {
+      target.append(
+        make(
+          "h3",
+          "svp-section-title",
+          "Specifications"
+        )
+      );
 
-            "DOMContentLoaded",
+      const grid = make("div", "svp-spec-grid");
 
-            initialize
+      const specifications = [
+        ["RAM", product.ram],
+        ["ROM", product.rom],
+        ...specs
+      ];
 
+      specifications.forEach(([label, value]) => {
+        if (
+          value === "" ||
+          value === null ||
+          value === undefined
+        ) return;
+
+        const card = make(
+          "div",
+          "svp-spec-card"
         );
+
+        card.append(
+          make(
+            "span",
+            "",
+            label.replace(/_/g, " ")
+          ),
+
+          make(
+            "strong",
+            "",
+            value
+          )
+        );
+
+        grid.append(card);
+      });
+
+      target.append(grid);
+    }
+  }
+
+  /* ==========================
+     EXISTING DASHBOARD MOUNT
+  ========================== */
+
+  function mountDashboard() {
+    root = make("section", "svp-root");
+    root.id = "svp-root";
+    root.hidden = true;
+
+    const admin = $("sv-admin-section");
+
+    const possibleHosts = [
+      "sv-products",
+      "sv-product-section",
+      "sv-products-section",
+      "sv-product-panel",
+      "sv-product-dashboard",
+      "sv-product-container",
+      "sv-product-area",
+      "sv-product-content",
+      "sv-products-panel",
+      "sv-catalog"
+    ];
+
+    let host = possibleHosts
+      .map(id => $(id))
+      .find(element =>
+        element &&
+        dashboard.contains(element) &&
+        (!admin || !element.contains(admin)) &&
+        !element.contains($("sv-role"))
+      );
+
+    if (!host) {
+      const heading = [
+        ...dashboard.querySelectorAll(
+          "h1,h2,h3,h4"
+        )
+      ].find(element =>
+        element.textContent.trim() ===
+          "Product Dashboard"
+      );
+
+      const section = heading?.closest("section");
+
+      if (
+        section &&
+        section !== dashboard &&
+        (!admin || !section.contains(admin))
+      ) {
+        host = section;
+      }
+    }
+
+    if (host) {
+      host.replaceChildren(root);
+
+    } else if (
+      admin &&
+      dashboard.contains(admin)
+    ) {
+      const side = admin.closest("aside") || admin;
+      side.parentNode.insertBefore(root, side);
 
     } else {
-
-        initialize();
-
+      dashboard.append(root);
     }
+  }
+
+  /* ==========================
+     SESSION INTEGRATION
+  ========================== */
+
+  function clearDashboard() {
+    requestNumber++;
+
+    models = [];
+    version = "";
+    category = "";
+    segment = "";
+    brand = "";
+    modelId = "";
+
+    bundle.clear();
+
+    if (root) {
+      root.replaceChildren();
+      root.hidden = true;
+    }
+  }
+
+  function checkDashboardState() {
+    if (!dashboard) return;
+
+    const token =
+      sessionStorage.getItem(TOKEN_KEY) || "";
+
+    const role = norm(
+      $("sv-role")?.textContent || ""
+    );
+
+    const visible =
+      !dashboard.hidden &&
+      !dashboard.closest("[hidden]") &&
+      getComputedStyle(dashboard).display !== "none";
+
+    if (!token || !visible) {
+      if (activeToken) {
+        clearDashboard();
+        activeToken = "";
+        activeRole = "";
+      }
+
+      return;
+    }
+
+    if (
+      token === activeToken &&
+      role === activeRole
+    ) return;
+
+    clearDashboard();
+
+    activeToken = token;
+    activeRole = role;
+
+    root.hidden = false;
+
+    buildDashboard();
+    loadCatalog();
+  }
+
+  function init() {
+    dashboard = $("sv-dashboard");
+
+    if (!dashboard) return;
+
+    mountDashboard();
+
+    const observer = new MutationObserver(
+      checkDashboardState
+    );
+
+    observer.observe(dashboard, {
+      attributes: true,
+      attributeFilter: [
+        "hidden",
+        "style",
+        "class"
+      ]
+    });
+
+    const roleElement = $("sv-role");
+
+    if (roleElement) {
+      observer.observe(roleElement, {
+        childList: true,
+        subtree: true,
+        characterData: true
+      });
+    }
+
+    setInterval(checkDashboardState, 1000);
+
+    window.addEventListener(
+      "storage",
+      checkDashboardState
+    );
+
+    window.addEventListener(
+      "pagehide",
+      () => {
+        clearDashboard();
+        activeToken = "";
+        activeRole = "";
+      }
+    );
+
+    window.addEventListener(
+      "pageshow",
+      checkDashboardState
+    );
+
+    checkDashboardState();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      init,
+      { once: true }
+    );
+
+  } else {
+    init();
+  }
 
 })();
