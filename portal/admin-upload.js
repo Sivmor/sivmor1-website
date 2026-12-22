@@ -2,35 +2,116 @@
 
     "use strict";
 
-    // ==================================
-    // CONFIGURATION
-    // ==================================
-
     const API_URL =
         "https://script.google.com/macros/s/AKfycbxsC6I9sLmzg_bzkm4Lbk1zK9hCLcQzjQa98ANfdK8HffPEPHhROz9oUfc96fBlOXNn1Q/exec";
 
     const TOKEN_KEY = "sivmor_session_token";
 
-    let convertedWorkbook = null;
-
-    let libraryPromise = null;
-
-    let processing = false;
-
     const $ = id => document.getElementById(id);
 
+    let prepared = null;
+    let sourceRows = null;
+    let busy = false;
+    let authorized = false;
 
-    // ==================================
-    // ADMIN PERMISSION
-    // ==================================
 
-    async function verifyAdmin() {
+    const SPECS = [
 
-        const token =
-            sessionStorage.getItem(TOKEN_KEY);
+        ["Colors", "COLORS"],
+        ["Processor", "PROCESSOR"],
+        ["Chipset", "CHIPSET"],
+        ["OS", "OS"],
+        ["Resolution", "RESOLUTION"],
+        ["Display_Size", "SIZE"],
+        ["Display_Type", "DISPLAY TYPE"],
+
+        [
+            "External_Memory_Support",
+            "EXTERNAL MEMORY SUPPORT"
+        ],
+
+        ["Rear_Camera", "REAR CAMERA"],
+        ["Front_Camera", "FRONT CAMERA"],
+        ["Battery_Capacity", "BATTERY CAPACITY"],
+        ["Charging_Type", "CHARGING TYPE"]
+
+    ];
+
+
+    const COMPANIES = [
+
+        "Samsung Finance",
+        "Bajaj",
+        "TVS",
+        "IDFC",
+        "HDB",
+        "HDFC",
+        "Home Credit"
+
+    ];
+
+
+    const HEADERS = {
+
+        Models: [
+
+            "Model_ID", "Brand", "Product_Category",
+            "Model_Name", "Model_Status",
+
+            ...SPECS.map(s => s[0]),
+
+            "Image_URL"
+
+        ],
+
+        Variants: [
+
+            "Variant_ID", "Model_ID", "RAM", "ROM",
+            "Segment_Criteria", "NLC", "DP", "MOP",
+            "Variant_Status", "Stock", "Last_Updated",
+            "Variant_Label",
+
+            ...SPECS.map(s => s[0] + "_Override")
+
+        ],
+
+        Schemes: [
+
+            "Scheme_ID", "Apply_On", "Target_ID",
+            "Scheme_Type", "Scheme_Name", "Amount_Type",
+            "Amount", "Bank_Name", "Start_Date",
+            "End_Date", "Eligibility", "Combinable",
+            "Deduct_From_MOP", "Status", "Terms_Conditions"
+
+        ],
+
+        Finance_Plans: [
+
+            "Finance_ID", "Apply_On", "Target_ID",
+            "Finance_Company", "Plan_Name", "Tenure_Months",
+            "Down_Payment", "EMI", "Interest_Type",
+            "Processing_Fee", "Start_Date", "End_Date",
+            "Status", "Terms_Conditions"
+
+        ]
+
+    };
+
+
+    // =============================
+    // BACKEND CONNECTION
+    // =============================
+
+    async function api(action, extra = {}) {
+
+        const token = sessionStorage.getItem(
+            TOKEN_KEY
+        );
 
         if (!token) {
-            return false;
+
+            throw new Error("Session expired.");
+
         }
 
         const response = await fetch(API_URL, {
@@ -39,9 +120,11 @@
 
             body: new URLSearchParams({
 
-                action: "adminCheck",
+                ...extra,
 
-                token: token
+                action,
+
+                token
 
             }),
 
@@ -50,112 +133,148 @@
         });
 
         if (!response.ok) {
-            return false;
+
+            throw new Error("Backend connection failed.");
+
         }
 
         const result = await response.json();
 
-        return result.success === true &&
-               result.user?.role === "ADMIN";
+        if (!result.success) {
 
-    }
+            throw new Error(
 
+                result.message ||
 
-    // ==================================
-    // LOAD EXCEL LIBRARY
-    // ==================================
+                result.code ||
 
-    function loadExcelLibrary() {
+                "Request failed."
 
-        if (window.XLSX) {
-            return Promise.resolve();
-        }
-
-        if (!libraryPromise) {
-
-            libraryPromise = new Promise(
-                (resolve, reject) => {
-
-                    const script =
-                        document.createElement("script");
-
-                    script.src =
-                        "vendor/xlsx.full.min.js";
-
-                    script.onload = () => {
-
-                        if (window.XLSX) {
-                            resolve();
-                        } else {
-                            reject(new Error(
-                                "Excel library unavailable."
-                            ));
-                        }
-
-                    };
-
-                    script.onerror = () => {
-
-                        libraryPromise = null;
-
-                        reject(new Error(
-                            "Excel library could not load."
-                        ));
-
-                    };
-
-                    document.head.appendChild(script);
-
-                }
             );
 
         }
 
-        return libraryPromise;
+        return result;
 
     }
 
 
-    // ==================================
-    // DATA CLEANING
-    // ==================================
+    function showMessage(text, error = false) {
 
-    function clean(value) {
+        const el = $("sv-import-message");
 
-        return String(value ?? "")
-            .replace(/_x000B_/gi, " ")
-            .replace(/\s+/g, " ")
-            .trim();
+        el.textContent = text;
 
-    }
+        el.style.color = error
 
-    function normalize(value) {
+            ? "#b32632"
 
-        return clean(value).toUpperCase();
+            : "#237647";
 
     }
 
-    function headerKey(value) {
 
-        return normalize(value)
-            .replace(/[^A-Z0-9]/g, "");
+    function updateButtons() {
+
+        $("sv-excel-file").disabled =
+
+            !authorized || busy;
+
+        $("sv-process-file").disabled =
+
+            !authorized || busy || !sourceRows;
+
+        $("sv-download-file").disabled =
+
+            !authorized || busy || !prepared;
+
+        $("sv-publish-file").disabled =
+
+            !authorized || busy || !prepared;
+
+        $("sv-clear-data").disabled =
+
+            !authorized || busy;
+
+        $("sv-scheme-year").disabled = busy;
 
     }
 
-    function makeKey(value) {
 
-        return encodeURIComponent(
-            normalize(value)
-        );
+    // =============================
+    // LOAD EXCEL LIBRARY
+    // =============================
+
+    function loadLibrary() {
+
+        if (window.XLSX) {
+
+            return Promise.resolve();
+
+        }
+
+        return new Promise((resolve, reject) => {
+
+            const script = document.createElement(
+                "script"
+            );
+
+            script.src = "vendor/xlsx.full.min.js";
+
+            script.onload = () => {
+
+                if (window.XLSX) resolve();
+
+                else reject(
+
+                    new Error("Excel library missing.")
+
+                );
+
+            };
+
+            script.onerror = () => reject(
+
+                new Error("Could not load Excel library.")
+
+            );
+
+            document.head.appendChild(script);
+
+        });
 
     }
 
-    function money(value, label, required = false) {
+
+    // =============================
+    // DATA HELPERS
+    // =============================
+
+    const clean = v => String(v ?? "")
+
+        .replace(/_x000B_/gi, " ")
+
+        .replace(/\s+/g, " ")
+
+        .trim();
+
+    const norm = v => clean(v).toUpperCase();
+
+    const headerKey = v => norm(v)
+
+        .replace(/[^A-Z0-9]/g, "");
+
+    const key = v => encodeURIComponent(norm(v));
+
+
+    function number(value, label, required = false) {
 
         if (clean(value) === "") {
 
             if (required) {
+
                 throw new Error(label + " is missing.");
+
             }
 
             return "";
@@ -163,70 +282,38 @@
         }
 
         const text = clean(value)
+
             .replace(/[₹,\s]/g, "");
 
         if (!/^(?:\d+\.?\d*|\.\d+)$/.test(text)) {
 
             throw new Error(
-                label + " must contain a numeric amount."
+
+                label + " is not numeric."
+
             );
 
         }
 
-        const number = Number(text);
+        const n = Number(text);
 
-        if (!Number.isFinite(number) || number < 0) {
+        if (!Number.isFinite(n) || n < 0) {
+
             throw new Error(label + " is invalid.");
-        }
-
-        return number;
-
-    }
-
-    function offerAmount(value, label) {
-
-        const text = clean(value);
-
-        if (text.endsWith("%")) {
-
-            const amount = money(
-                text.slice(0, -1),
-                label,
-                true
-            );
-
-            if (amount > 100) {
-                throw new Error(
-                    label + " percentage exceeds 100."
-                );
-            }
-
-            return {
-                type: "PERCENT",
-                amount
-            };
 
         }
 
-        return {
-
-            type: "FLAT",
-
-            amount: money(value, label, true)
-
-        };
+        return n;
 
     }
 
 
-    // ==================================
-    // TENURE DATE CONVERTER
-    // ==================================
-
-    function isoDate(year, month, day) {
+    function dateISO(year, month, day) {
 
         const date = new Date(
+
             Date.UTC(year, month - 1, day)
+
         );
 
         if (
@@ -238,120 +325,108 @@
             date.getUTCDate() !== day
 
         ) {
+
             throw new Error("Invalid calendar date.");
+
         }
 
         return date.toISOString().slice(0, 10);
 
     }
 
-    function parseTenure(value, year) {
 
-        const text = normalize(value);
+    const SHORT_TENURE =
 
-        if (!text) {
-            return ["", ""];
-        }
+        /^(\d{1,2})\s*([A-Z]+)\s*(?:TO|[-–—])\s*(\d{1,2})\s*([A-Z]+)$/;
 
-        // ISO date range
-        const iso = text.match(
+
+    function tenure(value, year) {
+
+        const text = norm(value);
+
+        if (!text) return ["", ""];
+
+        const full = text.match(
 
             /^(\d{4})-(\d{2})-(\d{2})\s*(?:TO|[-–—])\s*(\d{4})-(\d{2})-(\d{2})$/
 
         );
 
-        if (iso) {
+        let start, end;
 
-            const start = isoDate(
-                +iso[1], +iso[2], +iso[3]
+        if (full) {
+
+            start = dateISO(
+
+                +full[1], +full[2], +full[3]
+
             );
 
-            const end = isoDate(
-                +iso[4], +iso[5], +iso[6]
+            end = dateISO(
+
+                +full[4], +full[5], +full[6]
+
             );
 
-            if (end < start) {
+        } else {
+
+            const m = text.match(SHORT_TENURE);
+
+            if (!m) {
 
                 throw new Error(
-                    "Scheme end date is before start date."
+
+                    "Unrecognized tenure: " + text
+
                 );
 
             }
 
-            return [start, end];
+            const months = [
 
-        }
+                "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
+                "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"
 
+            ];
 
-        // Example: 8 DEC - 31 DEC
+            const sm = months.indexOf(
 
-        const match = text.match(
+                m[2].slice(0, 3)
 
-            /^(\d{1,2})\s*([A-Z]+)\s*(?:TO|[-–—])\s*(\d{1,2})\s*([A-Z]+)$/
+            ) + 1;
 
-        );
+            const em = months.indexOf(
 
-        if (!match) {
+                m[4].slice(0, 3)
 
-            throw new Error(
-                "Unrecognized scheme tenure: " + text
+            ) + 1;
+
+            if (!sm || !em) {
+
+                throw new Error("Invalid tenure month.");
+
+            }
+
+            start = dateISO(year, sm, +m[1]);
+
+            end = dateISO(
+
+                em < sm ? year + 1 : year,
+
+                em,
+
+                +m[3]
+
             );
 
         }
-
-        const months = {
-
-            JAN: 1,
-            FEB: 2,
-            MAR: 3,
-            APR: 4,
-            MAY: 5,
-            JUN: 6,
-            JUL: 7,
-            AUG: 8,
-            SEP: 9,
-            OCT: 10,
-            NOV: 11,
-            DEC: 12
-
-        };
-
-        const startMonth = months[
-            match[2].slice(0, 3)
-        ];
-
-        const endMonth = months[
-            match[4].slice(0, 3)
-        ];
-
-        if (!startMonth || !endMonth) {
-
-            throw new Error(
-                "Invalid month in scheme tenure."
-            );
-
-        }
-
-        const endYear = endMonth < startMonth
-            ? year + 1
-            : year;
-
-        const start = isoDate(
-            year,
-            startMonth,
-            +match[1]
-        );
-
-        const end = isoDate(
-            endYear,
-            endMonth,
-            +match[3]
-        );
 
         if (end < start) {
 
             throw new Error(
-                "Invalid scheme date range."
+
+                "Scheme end precedes start."
+
             );
 
         }
@@ -361,469 +436,311 @@
     }
 
 
-    // ==================================
-    // MODEL SPECIFICATION MAPPING
-    // ==================================
+    // =============================
+    // EXCEL CONVERTER
+    // =============================
 
-    const SPEC_FIELDS = [
-
-        ["Colors", "COLORS"],
-
-        ["Processor", "PROCESSOR"],
-
-        ["Chipset", "CHIPSET"],
-
-        ["OS", "OS"],
-
-        ["Resolution", "RESOLUTION"],
-
-        ["Display_Size", "SIZE"],
-
-        ["Display_Type", "DISPLAY TYPE"],
-
-        [
-          "External_Memory_Support",
-          "EXTERNAL MEMORY SUPPORT"
-        ],
-
-        ["Rear_Camera", "REAR CAMERA"],
-
-        ["Front_Camera", "FRONT CAMERA"],
-
-        ["Battery_Capacity", "BATTERY CAPACITY"],
-
-        ["Charging_Type", "CHARGING TYPE"]
-
-    ];
-
-
-    const FINANCE_COMPANIES = [
-
-        "Samsung Finance",
-
-        "Bajaj",
-
-        "TVS",
-
-        "IDFC",
-
-        "HDB",
-
-        "HDFC",
-
-        "Home Credit"
-
-    ];
-
-
-    // ==================================
-    // MAIN CONVERSION ENGINE
-    // ==================================
-
-    function convertRows(rows, year) {
-
-        if (rows.length < 2) {
-
-            throw new Error(
-                "Excel does not contain product data."
-            );
-
-        }
+    function convert(rows, year) {
 
         const headers = rows[0].map(headerKey);
 
-        const requiredHeaders = [
+        const get = (row, name) =>
 
-            "BRAND",
+            row[headers.indexOf(headerKey(name))] ?? "";
 
-            "PRODUCT CATEGORY",
 
-            "SEGMENT CRITERIA",
+        const required = [
 
-            "Name",
+            "BRAND", "PRODUCT CATEGORY",
+            "SEGMENT CRITERIA", "Name", "VARIENT",
+            "Model Status", "NLC", "DP", "MOP",
+            "Sellout SUPPORT", "Sellout (Tenure)",
+            "ADD. SCHEM", "Upgrade", "Upgrade Tenure",
+            "Cashback", "BANK NAME", "CB Tenure",
+            "Net Price", "RAM", "ROM", "STOCK",
 
-            "VARIENT",
+            ...SPECS.map(s => s[1]),
 
-            "Model Status",
-
-            "NLC",
-
-            "DP",
-
-            "MOP",
-
-            "Sellout SUPPORT",
-
-            "Sellout (Tenure)",
-
-            "ADD. SCHEM",
-
-            "Upgrade",
-
-            "Upgrade Tenure",
-
-            "Cashback",
-
-            "BANK NAME",
-
-            "CB Tenure",
-
-            "Net Price",
-
-            "RAM",
-
-            "ROM",
-
-            "STOCK",
-
-            ...SPEC_FIELDS.map(item => item[1]),
-
-            ...FINANCE_COMPANIES
+            ...COMPANIES
 
         ];
 
-        const missing = requiredHeaders.filter(
+        for (const name of required) {
 
-            name => !headers.includes(
-                headerKey(name)
-            )
+            if (!headers.includes(headerKey(name))) {
 
-        );
+                throw new Error(
 
-        if (missing.length) {
+                    "Missing column: " + name
 
-            throw new Error(
+                );
 
-                "Missing Excel columns:\n" +
-
-                missing.join(", ")
-
-            );
+            }
 
         }
 
-        const read = (row, name) =>
+        const data = {};
 
-            row[headers.indexOf(headerKey(name))]
-            ?? "";
+        Object.keys(HEADERS).forEach(name => {
 
+            data[name] = [HEADERS[name]];
+
+        });
 
         const groups = new Map();
 
-        const seenVariants = new Set();
+        const ids = new Set();
 
         const variants = [];
-
-        const schemes = [];
-
-        const financePlans = [];
 
         const warnings = [];
 
 
-        // ==============================
-        // PROCESS EACH ORIGINAL ROW
-        // ==============================
+        for (let i = 1; i < rows.length; i++) {
 
-        for (let index = 1;
+            const row = rows[i];
 
-             index < rows.length;
-
-             index++) {
-
-            const row = rows[index];
-
-            if (!row.some(value => clean(value))) {
-
-                continue;
-
-            }
+            if (!row.some(v => clean(v))) continue;
 
             try {
 
-                const brand = normalize(
-                    read(row, "BRAND")
-                );
+                const brand = norm(get(row, "BRAND"));
 
-                const model = clean(
-                    read(row, "Name")
-                );
+                const model = clean(get(row, "Name"));
 
-                const variant = clean(
-                    read(row, "VARIENT")
-                );
+                const label = clean(get(row, "VARIENT"));
 
-                if (!brand || !model || !variant) {
+                if (!brand || !model || !label) {
 
                     throw new Error(
 
-                        "Brand, model or variant is missing."
+                        "Brand, model or variant missing."
 
                     );
 
                 }
 
-                const modelId =
+                const mid =
 
-                    "M-" +
+                    "M-" + key(brand) + "|" + key(model);
 
-                    makeKey(brand) +
+                const vid =
 
-                    "|" +
+                    "V-" + key(brand) + "|" +
 
-                    makeKey(model);
+                    key(model) + "|" +
 
+                    key(label).replace(/%20/g, "");
 
-                const variantId =
-
-                    "V-" +
-
-                    makeKey(brand) +
-
-                    "|" +
-
-                    makeKey(model) +
-
-                    "|" +
-
-                    makeKey(variant)
-                        .replace(/%20/g, "");
-
-
-                if (seenVariants.has(variantId)) {
+                if (ids.has(vid)) {
 
                     throw new Error(
 
-                        "Duplicate variant: " +
-
-                        brand + " " +
-
-                        model + " " +
-
-                        variant
+                        "Duplicate variant: " + model
 
                     );
 
                 }
 
-                seenVariants.add(variantId);
+                ids.add(vid);
 
 
-                const specifications = {};
+                const mop = number(
 
-                for (const [name, source] of SPEC_FIELDS) {
+                    get(row, "MOP"), "MOP", true
 
-                    specifications[name] = clean(
-                        read(row, source)
+                );
+
+                const stock = norm(get(row, "STOCK"));
+
+                if (!["YES", "NO"].includes(stock)) {
+
+                    throw new Error(
+
+                        "Stock must be YES or NO."
+
                     );
 
                 }
 
+                const specValues = SPECS.map(
+
+                    s => clean(get(row, s[1]))
+
+                );
+
+                let ram = clean(get(row, "RAM"));
+
+                if (/^\d+$/.test(ram)) {
+
+                    ram = Number(ram);
+
+                }
+
+                let rom = clean(get(row, "ROM"))
+
+                    .replace(/[()]/g, "")
+
+                    .replace(/GB/gi, "")
+
+                    .replace(/\s+/g, "")
+
+                    .toUpperCase();
+
+                if (/^\d+$/.test(rom)) {
+
+                    rom = Number(rom);
+
+                }
 
                 const item = {
 
-                    modelId,
-
-                    variantId,
-
-                    brand,
-
-                    model,
-
-                    variant,
+                    mid, vid, brand, model, label,
 
                     category: clean(
-                        read(row, "PRODUCT CATEGORY")
-                    ),
 
-                    segment: clean(
-                        read(row, "SEGMENT CRITERIA")
+                        get(row, "PRODUCT CATEGORY")
+
                     ),
 
                     status: clean(
-                        read(row, "Model Status")
+
+                        get(row, "Model Status")
+
                     ),
 
-                    ram: clean(
-                        read(row, "RAM")
-                    ),
+                    specs: specValues,
 
-                    rom: clean(
-                        read(row, "ROM")
-                    ),
+                    variantRow: [
 
-                    nlc: money(
-                        read(row, "NLC"),
-                        "NLC"
-                    ),
+                        vid, mid, ram, rom,
 
-                    dp: money(
-                        read(row, "DP"),
-                        "DP"
-                    ),
+                        clean(get(row, "SEGMENT CRITERIA")),
 
-                    mop: money(
-                        read(row, "MOP"),
-                        "MOP",
-                        true
-                    ),
+                        number(get(row, "NLC"), "NLC"),
 
-                    stock: normalize(
-                        read(row, "STOCK")
-                    ),
+                        number(get(row, "DP"), "DP"),
 
-                    specifications
+                        mop,
+
+                        clean(get(row, "Model Status")),
+
+                        stock,
+
+                        "",
+
+                        label
+
+                    ]
 
                 };
 
 
-                if (item.ram && /^\d+$/.test(item.ram)) {
+                if (!groups.has(mid)) {
 
-                    item.ram = Number(item.ram);
-
-                }
-
-                item.rom = String(item.rom)
-                    .replace(/[()]/g, "")
-                    .replace(/GB/gi, "")
-                    .replace(/\s+/g, "")
-                    .toUpperCase();
-
-                if (/^\d+$/.test(item.rom)) {
-
-                    item.rom = Number(item.rom);
+                    groups.set(mid, []);
 
                 }
 
-
-                if (!groups.has(modelId)) {
-
-                    groups.set(modelId, []);
-
-                }
-
-                groups.get(modelId).push(item);
+                groups.get(mid).push(item);
 
                 variants.push(item);
 
 
-                // ==========================
-                // CONVERT ALL SCHEMES
-                // ==========================
+                // Scheme conversion
 
-                const offerColumns = [
+                const types = [
 
-                    [
-                        "SELLOUT",
-                        "Sellout Support",
-                        "Sellout (Tenure)"
-                    ],
+                    ["SELLOUT", "Sellout SUPPORT",
+                     "Sellout (Tenure)"],
 
-                    [
-                        "UPGRADE",
-                        "Upgrade",
-                        "Upgrade Tenure"
-                    ],
+                    ["UPGRADE", "Upgrade",
+                     "Upgrade Tenure"],
 
-                    [
-                        "CASHBACK",
-                        "Cashback",
-                        "CB Tenure"
-                    ],
+                    ["CASHBACK", "Cashback",
+                     "CB Tenure"],
 
-                    [
-                        "ADDITIONAL",
-                        "ADD. SCHEM",
-                        ""
-                    ]
+                    ["ADDITIONAL", "ADD. SCHEM", ""]
 
                 ];
 
-                let totalDiscount = 0;
+                let total = 0;
 
-                for (
+                for (const [type, field, dateField] of types) {
 
-                    const [type, column, tenureColumn]
+                    const raw = clean(get(row, field));
 
-                    of offerColumns
+                    if (!raw) continue;
 
-                ) {
+                    const percent = raw.endsWith("%");
 
-                    const value = read(row, column);
+                    const amount = number(
 
-                    if (clean(value) === "") {
+                        percent ? raw.slice(0, -1) : raw,
 
-                        continue;
+                        field,
 
-                    }
+                        true
 
-                    const offer = offerAmount(
-                        value,
-                        column
                     );
 
-                    if (offer.amount === 0) {
-                        continue;
-                    }
+                    if (percent && amount > 100) {
 
-                    const [startDate, endDate] =
+                        throw new Error(
 
-                        parseTenure(
-
-                            tenureColumn
-
-                            ? read(row, tenureColumn)
-
-                            : "",
-
-                            year
+                            "Invalid offer percentage."
 
                         );
 
+                    }
 
-                    if (!startDate) {
+                    if (!amount) continue;
+
+                    const [start, end] = tenure(
+
+                        dateField ? get(row, dateField) : "",
+
+                        year
+
+                    );
+
+                    if (!start) {
 
                         warnings.push(
 
-                            `Row ${index + 1}: ` +
-
-                            `${type} has no tenure.`
+                            `Row ${i + 1}: ${type} has no tenure.`
 
                         );
 
                     }
 
+                    data.Schemes.push([
 
-                    const bank = type === "CASHBACK"
-
-                        ? clean(
-                            read(row, "BANK NAME")
-                          ) || "ANY"
-
-                        : "ANY";
-
-
-                    schemes.push([
-
-                        variantId + "|" + type,
+                        vid + "|" + type,
 
                         "VARIANT",
 
-                        variantId,
+                        vid,
 
                         type,
 
-                        column,
+                        field,
 
-                        offer.type,
+                        percent ? "PERCENT" : "FLAT",
 
-                        offer.amount,
+                        amount,
 
-                        bank,
+                        type === "CASHBACK"
 
-                        startDate,
+                            ? clean(get(row, "BANK NAME"))
 
-                        endDate,
+                              || "ANY"
+
+                            : "ANY",
+
+                        start,
+
+                        end,
 
                         "",
 
@@ -837,106 +754,70 @@
 
                     ]);
 
+                    total += percent
 
-                    totalDiscount +=
+                        ? mop * amount / 100
 
-                        offer.type === "PERCENT"
-
-                        ? item.mop * offer.amount / 100
-
-                        : offer.amount;
+                        : amount;
 
                 }
 
+                if (total > mop) {
 
-                // Check existing net price.
+                    throw new Error(
 
-                const originalNet = money(
+                        "Discounts exceed MOP."
 
-                    read(row, "Net Price"),
+                    );
+
+                }
+
+                const oldNet = number(
+
+                    get(row, "Net Price"),
 
                     "Net Price"
 
                 );
 
-                const calculatedNet =
-
-                    item.mop - totalDiscount;
-
-                if (calculatedNet < 0) {
-
-                    throw new Error(
-
-                        "Total discounts exceed MOP."
-
-                    );
-
-                }
-
                 if (
 
-                    originalNet !== "" &&
+                    oldNet !== "" &&
 
-                    Math.abs(
-
-                        originalNet - calculatedNet
-
-                    ) > 1
+                    Math.abs(oldNet - (mop - total)) > 1
 
                 ) {
 
                     warnings.push(
 
-                        `Row ${index + 1}: ` +
-
-                        "Net Price differs from calculated price."
+                        `Row ${i + 1}: Net Price mismatch.`
 
                     );
 
                 }
 
 
-                // ==========================
-                // CONVERT FINANCE DETAILS
-                // ==========================
+                // Finance conversion
 
-                for (const company of FINANCE_COMPANIES) {
+                for (const company of COMPANIES) {
 
-                    const details = clean(
-                        read(row, company)
-                    );
+                    const plan = clean(get(row, company));
 
-                    if (!details) {
+                    if (!plan) continue;
 
-                        continue;
+                    data.Finance_Plans.push([
 
-                    }
-
-                    financePlans.push([
-
-                        variantId + "|" + makeKey(company),
+                        vid + "|" + key(company),
 
                         "VARIANT",
 
-                        variantId,
+                        vid,
 
                         company,
 
-                        details,
+                        plan,
 
-                        "",
-
-                        "",
-
-                        "",
-
-                        "",
-
-                        "",
-
-                        "",
-
-                        "",
+                        "", "", "", "", "", "", "",
 
                         "ACTIVE",
 
@@ -950,9 +831,7 @@
 
                 throw new Error(
 
-                    "Excel row " + (index + 1) +
-
-                    ": " + error.message
+                    `Excel row ${i + 1}: ${error.message}`
 
                 );
 
@@ -961,37 +840,25 @@
         }
 
 
-        // ==============================
-        // NORMALIZE MODEL MASTER
-        // ==============================
+        // Common model specs plus variant overrides
 
-        const modelRows = [];
+        const defaults = new Map();
 
-        const modelDefaults = new Map();
-
-
-        for (const [modelId, items] of groups) {
+        for (const [mid, items] of groups) {
 
             const first = items[0];
 
-            const defaults = {};
-
-            for (const [field] of SPEC_FIELDS) {
+            const shared = SPECS.map((spec, index) => {
 
                 const values = new Map();
 
                 for (const item of items) {
 
-                    const value =
-
-                        item.specifications[field];
+                    const value = item.specs[index];
 
                     if (value) {
 
-                        values.set(
-                            normalize(value),
-                            value
-                        );
+                        values.set(norm(value), value);
 
                     }
 
@@ -999,48 +866,37 @@
 
                 if (values.size > 1) {
 
-                    defaults[field] = "";
-
                     warnings.push(
 
                         `${first.brand} ${first.model}: ` +
 
-                        `${field} varies by variant; ` +
-
-                        "values preserved in Variants."
+                        `${spec[0]} varies by variant.`
 
                     );
 
-                } else {
-
-                    defaults[field] =
-
-                        values.size === 1
-
-                        ? values.values().next().value
-
-                        : "";
+                    return "";
 
                 }
 
-            }
+                return values.size
 
-            modelDefaults.set(modelId, defaults);
+                    ? values.values().next().value
+
+                    : "";
+
+            });
+
+            defaults.set(mid, shared);
 
             const statuses = new Set(
 
-                items.map(item =>
-
-                    normalize(item.status)
-
-                )
+                items.map(item => norm(item.status))
 
             );
 
+            data.Models.push([
 
-            modelRows.push([
-
-                modelId,
+                mid,
 
                 first.brand,
 
@@ -1049,14 +905,12 @@
                 first.model,
 
                 statuses.size === 1
+
                     ? first.status
+
                     : "",
 
-                ...SPEC_FIELDS.map(
-
-                    ([field]) => defaults[field]
-
-                ),
+                ...shared,
 
                 ""
 
@@ -1065,436 +919,133 @@
         }
 
 
-        // ==============================
-        // GENERATE VARIANT ROWS
-        // ==============================
+        for (const item of variants) {
 
-        const variantRows = variants.map(item => {
+            const shared = defaults.get(item.mid);
 
-            const defaults = modelDefaults.get(
-                item.modelId
-            );
+            data.Variants.push([
 
-            return [
+                ...item.variantRow,
 
-                item.variantId,
+                ...item.specs.map(
 
-                item.modelId,
+                    (value, i) =>
 
-                item.ram,
+                        norm(value) === norm(shared[i])
 
-                item.rom,
+                            ? ""
 
-                item.segment,
+                            : value
 
-                item.nlc,
+                )
 
-                item.dp,
-
-                item.mop,
-
-                item.status,
-
-                item.stock,
-
-                "",
-
-                item.variant,
-
-                ...SPEC_FIELDS.map(([field]) => {
-
-                    const value =
-                        item.specifications[field];
-
-                    return normalize(value) ===
-                           normalize(defaults[field])
-
-                        ? ""
-
-                        : value;
-
-                })
-
-            ];
-
-        });
-
-
-        // ==============================
-        // GENERATE FOUR DATA TABLES
-        // ==============================
-
-        return {
-
-            models: [
-
-                [
-
-                    "Model_ID",
-
-                    "Brand",
-
-                    "Product_Category",
-
-                    "Model_Name",
-
-                    "Model_Status",
-
-                    ...SPEC_FIELDS.map(([field]) => field),
-
-                    "Image_URL"
-
-                ],
-
-                ...modelRows
-
-            ],
-
-
-            variants: [
-
-                [
-
-                    "Variant_ID",
-
-                    "Model_ID",
-
-                    "RAM",
-
-                    "ROM",
-
-                    "Segment_Criteria",
-
-                    "NLC",
-
-                    "DP",
-
-                    "MOP",
-
-                    "Variant_Status",
-
-                    "Stock",
-
-                    "Last_Updated",
-
-                    "Variant_Label",
-
-                    ...SPEC_FIELDS.map(
-
-                        ([field]) => field + "_Override"
-
-                    )
-
-                ],
-
-                ...variantRows
-
-            ],
-
-
-            schemes: [
-
-                [
-
-                    "Scheme_ID",
-
-                    "Apply_On",
-
-                    "Target_ID",
-
-                    "Scheme_Type",
-
-                    "Scheme_Name",
-
-                    "Amount_Type",
-
-                    "Amount",
-
-                    "Bank_Name",
-
-                    "Start_Date",
-
-                    "End_Date",
-
-                    "Eligibility",
-
-                    "Combinable",
-
-                    "Deduct_From_MOP",
-
-                    "Status",
-
-                    "Terms_Conditions"
-
-                ],
-
-                ...schemes
-
-            ],
-
-
-            finance: [
-
-                [
-
-                    "Finance_ID",
-
-                    "Apply_On",
-
-                    "Target_ID",
-
-                    "Finance_Company",
-
-                    "Plan_Name",
-
-                    "Tenure_Months",
-
-                    "Down_Payment",
-
-                    "EMI",
-
-                    "Interest_Type",
-
-                    "Processing_Fee",
-
-                    "Start_Date",
-
-                    "End_Date",
-
-                    "Status",
-
-                    "Terms_Conditions"
-
-                ],
-
-                ...financePlans
-
-            ],
-
-            warnings
-
-        };
-
-    }
-
-
-    // ==================================
-    // BUILD EXCEL FILE
-    // ==================================
-
-    function createWorkbook(data) {
-
-        const workbook = XLSX.utils.book_new();
-
-        const tables = [
-
-            ["Models", data.models],
-
-            ["Variants", data.variants],
-
-            ["Schemes", data.schemes],
-
-            ["Finance_Plans", data.finance]
-
-        ];
-
-        for (const [name, rows] of tables) {
-
-            const sheet = XLSX.utils.aoa_to_sheet(
-                rows
-            );
-
-            sheet["!cols"] = rows[0].map(
-                header => ({
-
-                    wch: Math.max(
-                        17,
-                        String(header).length + 3
-                    )
-
-                })
-            );
-
-            if (rows.length > 1) {
-
-                sheet["!autofilter"] = {
-
-                    ref: sheet["!ref"]
-
-                };
-
-            }
-
-            XLSX.utils.book_append_sheet(
-
-                workbook,
-
-                sheet,
-
-                name
-
-            );
+            ]);
 
         }
 
-        return workbook;
+        if (data.Variants.length < 2) {
+
+            throw new Error("No product data found.");
+
+        }
+
+        return { data, warnings };
 
     }
 
 
-    // ==================================
-    // RESET PREVIEW
-    // ==================================
+    // =============================
+    // PREVIEW MANAGEMENT
+    // =============================
 
     function resetPreview() {
 
-        convertedWorkbook = null;
+        prepared = null;
 
         $("sv-import-preview").hidden = true;
 
-        $("sv-download-file").disabled = true;
+        $("sv-warning-details").hidden = true;
+
+        $("sv-warning-details").open = false;
 
         $("sv-import-warnings").textContent = "";
 
-        $("sv-import-message").textContent = "";
+        updateButtons();
 
     }
 
 
-    // ==================================
-    // PROCESS UPLOADED FILE
-    // ==================================
+    // =============================
+    // READ SELECTED EXCEL
+    // =============================
 
-    async function processFile() {
+    async function readFile() {
 
-        if (processing) {
-            return;
-        }
+        sourceRows = null;
 
         resetPreview();
 
         const file = $("sv-excel-file").files[0];
 
-        const year = Number(
-            $("sv-scheme-year").value
-        );
+        if (!file) return;
 
-        const message = $("sv-import-message");
+        busy = true;
 
-        if (!file) {
-
-            message.textContent =
-
-                "Please select an Excel file.";
-
-            return;
-
-        }
-
-        if (!file.name.toLowerCase().endsWith(".xlsx")) {
-
-            message.textContent =
-
-                "Only .xlsx files are supported.";
-
-            return;
-
-        }
-
-        if (file.size > 10 * 1024 * 1024) {
-
-            message.textContent =
-
-                "Maximum supported file size: 10 MB.";
-
-            return;
-
-        }
-
-        if (
-
-            !Number.isInteger(year) ||
-
-            year < 2000 ||
-
-            year > 2100
-
-        ) {
-
-            message.textContent =
-
-                "Enter a valid scheme year.";
-
-            return;
-
-        }
-
-        processing = true;
-
-        $("sv-process-file").disabled = true;
-
-        $("sv-excel-file").disabled = true;
-
-        $("sv-scheme-year").disabled = true;
-
-        message.textContent =
-
-            "Checking permission and processing Excel...";
-
+        updateButtons();
 
         try {
 
-            if (!(await verifyAdmin())) {
-
-                throw new Error(
-
-                    "Admin access denied."
-
-                );
-
-            }
-
-            await loadExcelLibrary();
-
-            const buffer = await file.arrayBuffer();
-
-            const original = XLSX.read(buffer);
-
-            const sourceName = original.SheetNames
-                .includes("Sheet1")
-
-                ? "Sheet1"
-
-                : original.SheetNames[0];
-
-            const source = original.Sheets[sourceName];
-
-            const range = XLSX.utils.decode_range(
-
-                source["!ref"] || "A1"
-
-            );
+            await api("adminCheck");
 
             if (
 
-                range.e.r > 10000 ||
+                !file.name.toLowerCase().endsWith(".xlsx") ||
 
-                range.e.c > 100
+                file.size > 10 * 1024 * 1024
 
             ) {
 
                 throw new Error(
 
-                    "File exceeds converter limits."
+                    "Select an .xlsx file under 10 MB."
 
                 );
 
             }
 
+            await loadLibrary();
+
+            const workbook = XLSX.read(
+
+                await file.arrayBuffer()
+
+            );
+
+            const sheet = workbook.Sheets[
+
+                workbook.SheetNames.includes("Sheet1")
+
+                    ? "Sheet1"
+
+                    : workbook.SheetNames[0]
+
+            ];
+
+            const range = XLSX.utils.decode_range(
+
+                sheet["!ref"] || "A1"
+
+            );
+
+            if (range.e.r > 10000 || range.e.c > 100) {
+
+                throw new Error("Excel exceeds size limit.");
+
+            }
 
             const rows = XLSX.utils.sheet_to_json(
 
-                source,
+                sheet,
 
                 {
 
@@ -1510,93 +1061,178 @@
 
             );
 
+            if (rows.length < 2) {
 
-            const data = convertRows(rows, year);
+                throw new Error("Empty Excel file.");
 
-            convertedWorkbook = createWorkbook(data);
+            }
 
+            sourceRows = rows;
 
-            $("sv-model-count").textContent =
+            const headers = rows[0].map(headerKey);
 
-                data.models.length - 1;
+            const tenureColumns = [
 
-            $("sv-variant-count").textContent =
+                "Sellout (Tenure)",
 
-                data.variants.length - 1;
+                "Upgrade Tenure",
 
-            $("sv-scheme-count").textContent =
+                "CB Tenure"
 
-                data.schemes.length - 1;
+            ].map(name => headers.indexOf(headerKey(name)));
 
-            $("sv-finance-count").textContent =
+            const yearRequired = rows.slice(1).some(
 
-                data.finance.length - 1;
+                row => tenureColumns.some(
 
+                    col => col >= 0 &&
 
-            $("sv-import-preview").hidden = false;
+                    SHORT_TENURE.test(norm(row[col]))
 
-            $("sv-download-file").disabled = false;
+                )
 
-            message.textContent =
+            );
 
-                "Excel successfully converted. " +
+            $("sv-year-wrapper").hidden =
 
-                "Review the warnings before continuing.";
+                !yearRequired;
 
+            $("sv-scheme-year").value =
 
-            $("sv-import-warnings").textContent =
+                new Date().getFullYear();
 
-                data.warnings.length
+            showMessage(
 
-                ? data.warnings.join("\n")
+                "Excel selected. Ready to process."
 
-                : "No conversion warnings.";
-
+            );
 
         } catch (error) {
 
-            resetPreview();
+            sourceRows = null;
 
-            message.textContent = error.message;
+            showMessage(error.message, true);
 
         } finally {
 
-            processing = false;
+            busy = false;
 
-            $("sv-process-file").disabled = false;
-
-            $("sv-excel-file").disabled = false;
-
-            $("sv-scheme-year").disabled = false;
+            updateButtons();
 
         }
 
     }
 
 
-    // ==================================
-    // DOWNLOAD CONVERTED EXCEL
-    // ==================================
+    async function processFile() {
 
-    async function downloadConverted() {
+        if (!sourceRows) return;
+
+        busy = true;
+
+        resetPreview();
 
         try {
 
-            if (!(await verifyAdmin())) {
+            await api("adminCheck");
 
-                throw new Error(
+            const year = Number(
 
-                    "Admin permission expired."
+                $("sv-scheme-year").value
 
-                );
+            );
+
+            if (
+
+                !Number.isInteger(year) ||
+
+                year < 2000 ||
+
+                year > 2100
+
+            ) {
+
+                throw new Error("Invalid scheme year.");
 
             }
 
-            if (!convertedWorkbook) {
+            const result = convert(sourceRows, year);
 
-                throw new Error(
+            prepared = result.data;
 
-                    "Process an Excel file first."
+            $("sv-import-preview").textContent =
+
+                `Models: ${prepared.Models.length - 1}\n` +
+
+                `Variants: ${prepared.Variants.length - 1}\n` +
+
+                `Schemes: ${prepared.Schemes.length - 1}\n` +
+
+                `Finance Plans: ${prepared.Finance_Plans.length - 1}`;
+
+            $("sv-import-preview").hidden = false;
+
+            $("sv-warning-details").hidden =
+
+                !result.warnings.length;
+
+            $("sv-import-warnings").textContent =
+
+                result.warnings.join("\n");
+
+
+            showMessage(
+
+                "Conversion successful. Ready to publish."
+
+            );
+
+        } catch (error) {
+
+            resetPreview();
+
+            showMessage(error.message, true);
+
+        } finally {
+
+            busy = false;
+
+            updateButtons();
+
+        }
+
+    }
+
+
+    // =============================
+    // DOWNLOAD CONVERTED FILE
+    // =============================
+
+    async function downloadFile() {
+
+        try {
+
+            await api("adminCheck");
+
+            if (!prepared) return;
+
+            const workbook = XLSX.utils.book_new();
+
+            for (const name of Object.keys(prepared)) {
+
+                const sheet = XLSX.utils.aoa_to_sheet(
+
+                    prepared[name]
+
+                );
+
+                XLSX.utils.book_append_sheet(
+
+                    workbook,
+
+                    sheet,
+
+                    name
 
                 );
 
@@ -1604,7 +1240,7 @@
 
             XLSX.writeFile(
 
-                convertedWorkbook,
+                workbook,
 
                 "SIVMOR_Converted_Database.xlsx"
 
@@ -1612,63 +1248,268 @@
 
         } catch (error) {
 
-            $("sv-import-message").textContent =
-
-                error.message;
+            showMessage(error.message, true);
 
         }
 
     }
 
 
-    // ==================================
-    // INITIALIZATION
-    // ==================================
+    // =============================
+    // DATABASE STATUS
+    // =============================
 
-    function initialize() {
+    function displayStatus(result) {
 
-        const section = $("sv-admin-section");
+        $("sv-db-status").textContent =
 
-        if (!section) {
+            `Models: ${result.models}\n` +
+
+            `Variants: ${result.variants}\n` +
+
+            `Schemes: ${result.schemes}\n` +
+
+            `Finance: ${result.finance}`;
+
+    }
+
+
+    async function refreshStatus() {
+
+        const result = await api("dbStatus");
+
+        displayStatus(result);
+
+    }
+
+
+    // =============================
+    // PUBLISH DATABASE
+    // =============================
+
+    async function publishDatabase() {
+
+        if (!prepared || busy) return;
+
+        const writeKey = $("sv-admin-key").value;
+
+        if (!writeKey) {
+
+            showMessage(
+
+                "Enter Admin Security Key.",
+
+                true
+
+            );
 
             return;
 
         }
 
-        async function enableControls() {
+        if (!confirm(
 
-            if (section.hidden) {
+            "Publish this database? Existing matching products " +
 
-                resetPreview();
+            "will be updated and new products added."
 
-                $("sv-excel-file").disabled = true;
+        )) return;
 
-                $("sv-process-file").disabled = true;
+        busy = true;
 
-                return;
+        updateButtons();
 
-            }
+        showMessage("Publishing database...");
 
-            try {
+        try {
 
-                const authorized = await verifyAdmin();
+            const result = await api(
 
-                $("sv-excel-file").disabled = !authorized;
+                "publishDatabase",
 
-                $("sv-process-file").disabled =
+                {
 
-                    !authorized || processing;
+                    payload: JSON.stringify(prepared),
 
-            } catch (error) {
+                    writeKey
 
-                $("sv-import-message").textContent =
+                }
 
-                    "Could not verify admin access.";
+            );
 
-            }
+            displayStatus(result);
+
+            showMessage(
+
+                "Database published successfully."
+
+            );
+
+        } catch (error) {
+
+            showMessage(error.message, true);
+
+        } finally {
+
+            $("sv-admin-key").value = "";
+
+            busy = false;
+
+            updateButtons();
 
         }
 
+    }
+
+
+    // =============================
+    // CLEAR ACTIVE DATABASE
+    // =============================
+
+    async function clearDatabase() {
+
+        if (busy) return;
+
+        const writeKey = $("sv-admin-key").value;
+
+        if (!writeKey) {
+
+            showMessage(
+
+                "Enter Admin Security Key.",
+
+                true
+
+            );
+
+            return;
+
+        }
+
+        if (!confirm(
+
+            "Clear all active product data? " +
+
+            "Login accounts and database backups will be retained."
+
+        )) return;
+
+
+        busy = true;
+
+        updateButtons();
+
+        showMessage("Clearing database...");
+
+        try {
+
+            const result = await api(
+
+                "clearDatabase",
+
+                {
+
+                    writeKey,
+
+                    confirm: "CLEAR"
+
+                }
+
+            );
+
+            displayStatus(result);
+
+            sourceRows = null;
+
+            $("sv-excel-file").value = "";
+
+            $("sv-year-wrapper").hidden = true;
+
+            resetPreview();
+
+            showMessage(
+
+                "Active database cleared successfully."
+
+            );
+
+        } catch (error) {
+
+            showMessage(error.message, true);
+
+        } finally {
+
+            $("sv-admin-key").value = "";
+
+            busy = false;
+
+            updateButtons();
+
+        }
+
+    }
+
+
+    // =============================
+    // INITIALIZE ADMIN PANEL
+    // =============================
+
+    async function authorize() {
+
+        if ($("sv-admin-section").hidden) {
+
+            authorized = false;
+
+            sourceRows = null;
+
+            resetPreview();
+
+            return;
+
+        }
+
+        try {
+
+            await api("adminCheck");
+
+            authorized = true;
+
+            await refreshStatus();
+
+        } catch (error) {
+
+            authorized = false;
+
+            showMessage(error.message, true);
+
+        }
+
+        updateButtons();
+
+    }
+
+
+    function initialize() {
+
+        const section = $("sv-admin-section");
+
+        if (!section) return;
+
+        $("sv-excel-file").addEventListener(
+
+            "change",
+
+            readFile
+
+        );
+
+        $("sv-scheme-year").addEventListener(
+
+            "change",
+
+            resetPreview
+
+        );
 
         $("sv-process-file").addEventListener(
 
@@ -1682,42 +1523,41 @@
 
             "click",
 
-            downloadConverted
+            downloadFile
 
         );
 
-        $("sv-excel-file").addEventListener(
+        $("sv-publish-file").addEventListener(
 
-            "change",
+            "click",
 
-            resetPreview
-
-        );
-
-        $("sv-scheme-year").addEventListener(
-
-            "change",
-
-            resetPreview
+            publishDatabase
 
         );
 
+        $("sv-clear-data").addEventListener(
 
-        const observer = new MutationObserver(
+            "click",
 
-            enableControls
+            clearDatabase
 
         );
 
-        observer.observe(section, {
+        new MutationObserver(authorize).observe(
 
-            attributes: true,
+            section,
 
-            attributeFilter: ["hidden"]
+            {
 
-        });
+                attributes: true,
 
-        enableControls();
+                attributeFilter: ["hidden"]
+
+            }
+
+        );
+
+        authorize();
 
     }
 
