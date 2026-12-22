@@ -1,301 +1,492 @@
-
-/* SIVMOR LOGIN SYSTEM */
-
-.sv-auth-right {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-}
+/* ============================
+   SIVMOR LOGIN
+============================ */
 
 .sv-login-trigger {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 9px 17px;
-    border: 1px solid #173879;
-    border-radius: 7px;
-    background: #173879;
-    color: white;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: all .25s ease;
+
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 9999;
+
+  background: #173879;
+  color: #ffffff;
+
+  border: 0;
+  border-radius: 9px;
+
+  padding: 11px 25px;
+
+  font-family: "Poppins", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  box-shadow: 0 5px 15px #17387925;
+
+  transition: all 0.25s ease;
+
 }
 
 .sv-login-trigger:hover {
-    transform: translateY(-2px);
-    background: #102956;
-    box-shadow: 0 5px 15px #17387930;
+
+  transform: translateY(-2px);
+  background: #224b96;
+
 }
 
-.sv-login-trigger svg {
-    width: 17px;
-    height: 17px;
+
+/* ============================
+   LOGIN MODAL
+============================ */
+
+.sv-login-modal {
+
+  width: min(400px, 92vw);
+  max-width: 400px;
+
+  border: none;
+  border-radius: 20px;
+
+  padding: 0;
+
+  font-family: "Poppins", sans-serif;
+
+  color: #172b45;
+
+  background: #ffffff;
+
+  box-shadow: 0 20px 80px #00000030;
+
 }
 
-.sv-login-trigger:disabled {
-    opacity: .65;
-    cursor: wait;
+.sv-login-modal[open] {
+
+  animation: svModalIn 0.3s ease;
+
 }
 
-.sv-auth-dialog {
-    position: fixed;
-    inset: 90px 25px auto auto;
-    margin: 0;
-    padding: 0;
-    width: min(355px, calc(100vw - 30px));
-    max-height: calc(100dvh - 120px);
-    overflow-y: auto;
-    border: 1px solid #e1e8f2;
-    border-radius: 16px;
-    background: white;
-    color: #17243a;
-    box-shadow: 0 20px 60px #09214a30;
+.sv-login-modal::backdrop {
+
+  background: rgba(10, 24, 48, 0.45);
+
+  backdrop-filter: blur(6px);
+
 }
 
-.sv-auth-dialog[open] {
-    animation: svLoginEnter .35s
-        cubic-bezier(.2,.8,.3,1) both;
+.sv-login-box {
+
+  position: relative;
+  padding: 30px;
+
 }
 
-.sv-auth-dialog::backdrop {
-    background: rgba(8, 21, 44, .23);
-    backdrop-filter: blur(3px);
+.sv-close-login {
+
+  position: absolute;
+  top: 12px;
+  right: 14px;
+
+  width: 32px;
+  height: 32px;
+
+  border: none;
+  border-radius: 50%;
+
+  background: #f1f4f9;
+
+  font-size: 22px;
+
+  color: #173879;
+
+  cursor: pointer;
+
 }
 
-@keyframes svLoginEnter {
-    from {
-        opacity: 0;
-        transform: translateY(-16px) scale(.97);
-    }
+.sv-login-brand {
 
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+  color: #173879;
+
+  font-size: 32px;
+  font-weight: 800;
+
+  letter-spacing: 1px;
+
+  line-height: 1.1;
+
 }
 
-.sv-auth-panel {
-    padding: 25px;
+.sv-login-subtitle {
+
+  letter-spacing: 5px;
+
+  font-size: 12px;
+
+  margin-bottom: 25px;
+
 }
 
-.sv-auth-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
+.sv-login-box h2 {
+
+  color: #173879;
+
+  font-size: 22px;
+
+  margin: 0 0 20px;
+
 }
 
-.sv-auth-logo {
-    font-size: 23px;
-    font-weight: 800;
-    color: #173879;
-    letter-spacing: 1px;
+.sv-login-box label {
+
+  display: block;
+
+  font-size: 13px;
+  font-weight: 500;
+
+  margin-bottom: 7px;
+
 }
 
-.sv-auth-close {
-    background: #f1f5fa;
-    border: 0;
-    border-radius: 50%;
-    width: 30px;
-    height: 30px;
-    cursor: pointer;
-    color: #52637a;
-    font-size: 17px;
+.sv-login-box input {
+
+  box-sizing: border-box;
+
+  width: 100%;
+
+  border: 1px solid #dce2eb;
+  border-radius: 9px;
+
+  padding: 13px;
+
+  margin-bottom: 16px;
+
+  font-family: inherit;
+  font-size: 14px;
+
+  outline: none;
+
 }
 
-.sv-auth-heading {
-    margin: 17px 0 3px;
-    color: #173879;
-    font-weight: 600;
-    font-size: 20px;
+.sv-login-box input:focus {
+
+  border-color: #173879;
+
+  box-shadow: 0 0 0 3px #17387915;
+
 }
 
-.sv-auth-subtitle {
-    margin-bottom: 20px;
+.sv-submit-login {
+
+  width: 100%;
+
+  border: none;
+  border-radius: 9px;
+
+  background: #173879;
+
+  color: white;
+
+  padding: 13px;
+
+  font-family: inherit;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition: 0.2s;
+
+}
+
+.sv-submit-login:disabled {
+
+  opacity: 0.6;
+  cursor: wait;
+
+}
+
+.sv-error {
+
+  color: #a91e2c;
+
+  background: #fff0f0;
+
+  font-size: 13px;
+
+  padding: 10px;
+
+  border-radius: 6px;
+
+  margin-bottom: 15px;
+
+}
+
+
+/* ============================
+   DASHBOARD
+============================ */
+
+.sv-portal {
+
+  margin: 0;
+
+  background: #f1f4fa;
+
+  color: #173879;
+
+  font-family: "Poppins", sans-serif;
+
+  min-height: 100vh;
+
+}
+
+.sv-portal [hidden] {
+
+  display: none !important;
+
+}
+
+.sv-portal-header {
+
+  display: flex;
+
+  justify-content: space-between;
+
+  align-items: center;
+
+  padding: 18px 5%;
+
+  background: #ffffff;
+
+  box-shadow: 0 3px 15px #00000008;
+
+}
+
+.sv-portal-logo {
+
+  font-size: 25px;
+
+  font-weight: 800;
+
+}
+
+.sv-logout-button {
+
+  padding: 9px 18px;
+
+  border: 1px solid #173879;
+
+  background: white;
+
+  color: #173879;
+
+  border-radius: 7px;
+
+  font-family: inherit;
+
+  cursor: pointer;
+
+}
+
+.sv-dashboard-container {
+
+  max-width: 1200px;
+
+  margin: auto;
+
+  padding: 25px;
+
+}
+
+.sv-welcome {
+
+  background: linear-gradient(
+    120deg,
+    #122a58,
+    #234b91
+  );
+
+  color: white;
+
+  padding: 24px;
+
+  border-radius: 14px;
+
+  animation: svModalIn 0.4s ease;
+
+}
+
+.sv-welcome h2 {
+
+  font-size: 22px;
+
+  margin: 0 0 10px;
+
+}
+
+.sv-welcome p {
+
+  font-size: 13px;
+
+  margin: 5px 0;
+
+}
+
+.sv-profile-card {
+
+  margin-top: 16px;
+
+  background: #ffffff;
+
+  border-radius: 12px;
+
+  padding: 20px;
+
+  display: grid;
+
+  grid-template-columns: repeat(3, 1fr);
+
+  gap: 20px;
+
+}
+
+.sv-profile-label {
+
+  font-size: 12px;
+
+  color: #778296;
+
+  margin-bottom: 5px;
+
+}
+
+.sv-profile-value {
+
+  font-size: 15px;
+
+  font-weight: 600;
+
+}
+
+.sv-admin-section {
+
+  margin-top: 16px;
+
+  background: #ffffff;
+
+  color: #173879;
+
+  border-radius: 12px;
+
+  padding: 20px;
+
+}
+
+.sv-admin-indicator {
+
+  display: inline-block;
+
+  background: #e2f6e8;
+
+  color: #18713c;
+
+  padding: 6px 12px;
+
+  border-radius: 20px;
+
+  font-size: 12px;
+
+  font-weight: 600;
+
+}
+
+.sv-loading {
+
+  padding: 40px;
+
+  text-align: center;
+
+}
+
+
+/* ============================
+   ANIMATION
+============================ */
+
+@keyframes svModalIn {
+
+  from {
+
+    opacity: 0;
+
+    transform: translateY(12px);
+
+  }
+
+  to {
+
+    opacity: 1;
+
+    transform: translateY(0);
+
+  }
+
+}
+
+
+/* ============================
+   MOBILE RESPONSIVE
+============================ */
+
+@media (max-width: 600px) {
+
+  .sv-login-trigger {
+
+    right: 12px;
+
+    top: 12px;
+
+    padding: 9px 16px;
+
     font-size: 12px;
-    color: #64748b;
-}
 
-.sv-auth-label {
-    display: block;
-    margin: 13px 0 6px;
-    color: #34445c;
-    font-size: 12px;
-    font-weight: 500;
-}
+  }
 
-.sv-auth-input {
-    width: 100%;
-    padding: 11px 12px;
-    border: 1px solid #dce4ef;
-    border-radius: 7px;
-    background: #f9fbff;
-    color: #1d293b;
-    font: inherit;
-    font-size: 14px;
-    outline: none;
-    transition: .2s ease;
-}
+  .sv-dashboard-container {
 
-.sv-auth-input:focus {
-    background: white;
-    border-color: #173879;
-    box-shadow: 0 0 0 3px #17387912;
-}
+    padding: 14px;
 
-.sv-password-wrap {
-    position: relative;
-}
+  }
 
-.sv-password-wrap .sv-auth-input {
-    padding-right: 65px;
-}
+  .sv-profile-card {
 
-.sv-password-toggle {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    border: 0;
-    background: transparent;
-    color: #173879;
-    font-family: inherit;
-    font-size: 11px;
-    cursor: pointer;
-}
+    grid-template-columns: 1fr;
 
-.sv-auth-submit {
-    width: 100%;
-    padding: 12px;
-    margin-top: 20px;
-    background: #173879;
-    color: white;
-    border: 0;
-    border-radius: 7px;
-    font-family: inherit;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: .25s;
-}
+    gap: 15px;
 
-.sv-auth-submit:hover {
-    background: #0d234b;
-    box-shadow: 0 5px 15px #17387922;
-}
+  }
 
-.sv-auth-submit:disabled {
-    opacity: .6;
-    cursor: wait;
-}
+  .sv-welcome h2 {
 
-.sv-auth-message {
-    margin-top: 14px;
-    padding: 10px 12px;
-    border-radius: 7px;
-    font-size: 12px;
-    line-height: 1.5;
-    background: #eef3fb;
-    color: #173879;
-}
+    font-size: 18px;
 
-.sv-auth-message.error {
-    background: #fff0f0;
-    color: #c62828;
-    border: 1px solid #f5cece;
-    animation: svShake .3s ease;
-}
-
-.sv-auth-message.success {
-    background: #eaf9ee;
-    color: #16803d;
-    border: 1px solid #ccebd5;
-}
-
-@keyframes svShake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-4px); }
-    75% { transform: translateX(4px); }
-}
-
-.sv-auth-account {
-    text-align: center;
-    padding-top: 20px;
-}
-
-.sv-auth-check {
-    display: grid;
-    place-items: center;
-    width: 58px;
-    height: 58px;
-    margin: 0 auto 12px;
-    border-radius: 50%;
-    background: #e1f7e9;
-    color: #15803d;
-    font-size: 29px;
-}
-
-.sv-auth-account h3 {
-    font-size: 19px;
-    color: #173879;
-}
-
-.sv-auth-account p {
-    color: #64748b;
-    font-size: 13px;
-    margin-top: 7px;
-}
-
-.sv-auth-logout {
-    width: 100%;
-    background: white;
-    border: 1px solid #d7e1ed;
-    color: #173879;
-    padding: 10px;
-    margin-top: 20px;
-    border-radius: 7px;
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.sv-auth-dialog [hidden] {
-    display: none !important;
-}
-
-@media (max-width: 650px) {
-
-    .sv-auth-right {
-        gap: 6px;
-        flex-direction: column;
-        align-items: flex-end;
-    }
-
-    .sv-login-trigger {
-        padding: 6px 12px;
-        font-size: 11px;
-    }
-
-    .sv-auth-dialog {
-        inset: 80px 15px auto auto;
-        max-height: calc(100dvh - 100px);
-    }
-
-    .sv-auth-panel {
-        padding: 20px;
-    }
+  }
 
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sv-auth-dialog,
-    .sv-auth-message,
-    .sv-login-trigger {
-        animation: none !important;
-        transition: none !important;
-    }
+
+  .sv-login-modal[open],
+  .sv-welcome {
+
+    animation: none;
+
+  }
+
+  .sv-login-trigger {
+
+    transition: none;
+
+  }
+
 }
