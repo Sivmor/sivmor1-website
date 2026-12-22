@@ -1,0 +1,781 @@
+/* ===================================
+   SIVMOR PRODUCT DASHBOARD V2
+=================================== */
+
+#svp-root {
+  --svp-blue: #173879;
+  --svp-muted: #68758a;
+  --svp-border: #e0e6ee;
+  --svp-green: #17633e;
+
+  width: 100%;
+  min-width: 0;
+  padding: 22px;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #e8edf4;
+  border-radius: 16px;
+  color: var(--svp-blue);
+  font-family: inherit;
+}
+
+#svp-root *,
+#svp-root *::before,
+#svp-root *::after {
+  box-sizing: border-box;
+}
+
+#svp-root[hidden],
+#svp-root [hidden] {
+  display: none !important;
+}
+
+#svp-root button,
+#svp-root select,
+#svp-root input {
+  font-family: inherit;
+}
+
+#svp-root button {
+  cursor: pointer;
+}
+
+#svp-root button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ===================================
+   HEADER
+=================================== */
+
+.svp-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.svp-heading h2 {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 0;
+  color: #173879;
+}
+
+.svp-small-btn {
+  background: #ffffff;
+  color: #173879;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  padding: 8px 14px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.svp-small-btn:hover {
+  background: #173879;
+  border-color: #173879;
+  color: white;
+}
+
+/* ===================================
+   PRODUCT CATEGORY
+=================================== */
+
+.svp-category-title {
+  color: #173879;
+  text-align: center;
+  margin: 22px 0;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.svp-categories {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 650px;
+  margin: 0 auto 25px;
+}
+
+.svp-category-card {
+  background: #f7f9fe;
+  color: #173879;
+  min-height: 155px;
+  border: 1px solid #dce5f1;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 20px;
+  transition: all 0.25s ease;
+  animation: svpFadeUp 0.35s ease both;
+}
+
+.svp-category-card:hover {
+  background: #edf3ff;
+  border-color: #173879;
+  transform: translateY(-4px);
+  box-shadow: 0 10px 25px #17387912;
+}
+
+.svp-category-card strong {
+  font-size: 14px;
+}
+
+/* Device Icons */
+
+.svp-device {
+  height: 53px;
+  width: 29px;
+  border: 3px solid #173879;
+  border-radius: 7px;
+  position: relative;
+  background: #e6eefc;
+}
+
+.svp-device::before {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 3px;
+  border-radius: 4px;
+  background: #173879;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.svp-device::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 2px;
+  border-radius: 3px;
+  background: #173879;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.svp-device.svp-tablet {
+  width: 43px;
+  height: 53px;
+}
+
+.svp-category-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  background: #eef3fc;
+  border-radius: 9px;
+  margin-bottom: 20px;
+  color: #173879;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* ===================================
+   FILTERS
+=================================== */
+
+.svp-filters {
+  display: grid;
+  grid-template-columns:
+    repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.svp-filter {
+  min-width: 0;
+}
+
+.svp-filter label {
+  display: block;
+  margin-bottom: 7px;
+  color: #67738a;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+#svp-root select,
+.svp-combo-input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 9px 11px;
+  background: #fafbfe;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  outline: none;
+  font-size: 12px;
+  color: #173879;
+  transition: all 0.2s ease;
+}
+
+#svp-root select:focus,
+.svp-combo-field:focus-within {
+  border-color: #426aaf;
+  box-shadow: 0 0 0 3px #17387910;
+}
+
+#svp-root select:disabled {
+  opacity: 0.6;
+}
+
+/* ===================================
+   SEARCHABLE DROPDOWNS
+=================================== */
+
+.svp-combo {
+  position: relative;
+}
+
+.svp-combo-field {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  border: 1px solid #dce3ed;
+  border-radius: 7px;
+  background: #fafbfe;
+  overflow: hidden;
+}
+
+.svp-combo-input {
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  flex: 1;
+  height: 40px;
+}
+
+.svp-combo-input::placeholder {
+  color: #8b96a8;
+  font-size: 11px;
+}
+
+.svp-combo-toggle {
+  width: 30px;
+  height: 40px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: #173879;
+  font-size: 20px;
+}
+
+.svp-combo-input.svp-invalid {
+  background: #fff2f2;
+}
+
+.svp-options {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 5px);
+  z-index: 80;
+
+  min-width: 100%;
+  max-height: 250px;
+  overflow-y: auto;
+
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 9px;
+  padding: 5px;
+  box-shadow: 0 10px 30px #182d5320;
+}
+
+.svp-option {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 5px;
+
+  background: white;
+  color: #173879;
+
+  text-align: left;
+  padding: 10px 9px;
+  font-size: 12px;
+
+  overflow-wrap: anywhere;
+}
+
+.svp-option:hover,
+.svp-option-active {
+  background: #edf3ff;
+}
+
+.svp-no-match {
+  padding: 12px;
+  font-size: 11px;
+  color: #8791a3;
+}
+
+/* ===================================
+   LOADING
+=================================== */
+
+.svp-status {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+
+  padding: 17px 10px 3px;
+  font-size: 12px;
+  color: #738197;
+  text-align: center;
+}
+
+.svp-spinner {
+  flex-shrink: 0;
+  width: 19px;
+  height: 19px;
+  border: 2px solid #e1e8f5;
+  border-top-color: #173879;
+  border-radius: 50%;
+  animation: svpSpin 0.65s linear infinite;
+}
+
+@keyframes svpSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================================
+   PRODUCT DETAILS
+=================================== */
+
+#svp-result:not(:empty) {
+  margin-top: 22px;
+  animation: svpFadeUp 0.25s ease both;
+}
+
+.svp-product-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 17px;
+}
+
+.svp-model-title {
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 0;
+  color: #173879;
+}
+
+.svp-variant-label {
+  color: #788397;
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+.svp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.svp-badge {
+  display: inline-block;
+  background: #eef2fc;
+  color: #33558d;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 10px;
+}
+
+.svp-stock {
+  display: inline-block;
+  background: #e0f3e7;
+  color: #217146;
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 15px;
+  white-space: nowrap;
+}
+
+.svp-stock-out {
+  background: #ffe8e8;
+  color: #b33232;
+}
+
+/* ===================================
+   MOP / DP / NLC
+=================================== */
+
+.svp-price-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(125px, 1fr));
+  gap: 10px;
+  margin-bottom: 17px;
+}
+
+.svp-price-card {
+  background: #f2f5fc;
+  border: 1px solid #e0e6f1;
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+
+.svp-price-label {
+  display: block;
+  font-size: 11px;
+  color: #718096;
+  margin-bottom: 4px;
+}
+
+.svp-price-value {
+  display: block;
+  font-weight: 700;
+  font-size: 21px;
+  color: #173879;
+  overflow-wrap: anywhere;
+}
+
+/* Special NLC Highlight */
+
+.svp-price-card.svp-nlc {
+  background: linear-gradient(
+    135deg,
+    #fff8e2,
+    #fff0c4
+  );
+
+  border: 1px solid #e9c066;
+}
+
+.svp-nlc .svp-price-label {
+  color: #936502;
+  font-weight: 600;
+}
+
+.svp-nlc .svp-price-value {
+  color: #946200;
+}
+
+/* ===================================
+   BANK FILTER
+=================================== */
+
+.svp-bank-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+
+  margin: 12px 0;
+  padding: 11px;
+  background: #f7f9fc;
+  border-radius: 8px;
+}
+
+.svp-bank-row label {
+  font-size: 12px;
+  color: #51617a;
+}
+
+#svp-root .svp-bank-select {
+  width: auto;
+  min-width: 160px;
+  max-width: 100%;
+  height: 36px;
+}
+
+/* ===================================
+   SCHEMES
+=================================== */
+
+.svp-section-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #173879;
+  margin: 18px 0 10px;
+}
+
+.svp-scheme-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.svp-scheme-card {
+  background: #f3f9f5;
+  border: 1px solid #dbeadf;
+  border-radius: 9px;
+  padding: 12px 14px;
+  transition: transform 0.2s ease;
+}
+
+.svp-scheme-card:hover {
+  transform: translateY(-2px);
+}
+
+.svp-scheme-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: #506e5b;
+}
+
+.svp-scheme-value {
+  display: block;
+  margin: 3px 0 6px;
+
+  font-size: 20px;
+  font-weight: 700;
+  color: #236b45;
+}
+
+.svp-scheme-date {
+  font-size: 11px;
+  font-weight: 500;
+  color: #526c64;
+  line-height: 1.6;
+}
+
+.svp-scheme-detail {
+  font-size: 10px;
+  color: #65776b;
+  line-height: 1.7;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+
+.svp-scheme-applied {
+  font-size: 10px;
+  color: #217346;
+  margin-top: 3px;
+}
+
+/* ===================================
+   NET PRICE
+=================================== */
+
+.svp-net-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  margin-top: 13px;
+  padding: 15px 18px;
+
+  background: linear-gradient(
+    100deg,
+    #dff3e7,
+    #e2f5e9
+  );
+
+  border: 1px solid #cfe8d8;
+  border-radius: 10px;
+
+  color: #17633e;
+}
+
+.svp-net-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.svp-net-description small {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.svp-net-value {
+  font-size: 27px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+
+.svp-warning {
+  margin-top: 12px;
+  padding: 12px;
+  background: #fff5dc;
+  border: 1px solid #f3d99b;
+  border-radius: 8px;
+  color: #875c0b;
+  font-size: 12px;
+}
+
+/* ===================================
+   FINANCE
+=================================== */
+
+.svp-finance-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.svp-finance-card {
+  background: #f8fafc;
+  border: 1px solid #e1e7ef;
+  border-radius: 9px;
+  padding: 13px;
+  font-size: 13px;
+}
+
+.svp-finance-detail {
+  color: #607089;
+  font-size: 11px;
+  margin-top: 5px;
+  line-height: 1.6;
+}
+
+/* ===================================
+   SPECIFICATIONS
+=================================== */
+
+.svp-spec-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.svp-spec-card {
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid #e6ebf2;
+  border-radius: 7px;
+  background: #fafbfe;
+}
+
+.svp-spec-card span {
+  display: block;
+  color: #7c889a;
+  margin-bottom: 4px;
+  font-size: 10px;
+}
+
+.svp-spec-card strong {
+  display: block;
+  color: #243e70;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ===================================
+   SMOOTH ANIMATIONS
+=================================== */
+
+@keyframes svpFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ===================================
+   RESPONSIVE DESIGN
+=================================== */
+
+@media (max-width: 1050px) {
+  .svp-filters {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  #svp-root {
+    padding: 14px;
+    border-radius: 11px;
+  }
+
+  .svp-categories {
+    gap: 10px;
+  }
+
+  .svp-category-card {
+    min-height: 120px;
+    padding: 15px 8px;
+  }
+
+  .svp-heading h2 {
+    font-size: 16px;
+  }
+
+  .svp-model-title {
+    font-size: 17px;
+  }
+
+  .svp-filters {
+    gap: 9px;
+  }
+
+  .svp-price-grid {
+    grid-template-columns:
+      repeat(auto-fit, minmax(95px, 1fr));
+    gap: 6px;
+  }
+
+  .svp-price-card {
+    padding: 10px 8px;
+  }
+
+  .svp-price-value {
+    font-size: 17px;
+  }
+
+  .svp-scheme-grid,
+  .svp-spec-grid {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
+  .svp-scheme-card {
+    padding: 10px;
+  }
+
+  .svp-scheme-value {
+    font-size: 18px;
+  }
+
+  .svp-net-card {
+    padding: 12px;
+  }
+
+  .svp-net-value {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #svp-root *,
+  #svp-root *::before,
+  #svp-root *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
